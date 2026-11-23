@@ -1,3 +1,18 @@
+# 1.2.15-backport.1
+
+The build uses Minecraft 1.21.1 and NeoForge 21.1.264. All 194 JUnit tests passed, including both Entity Culling callback contracts, the 1.12.2 version gate, the invisible-player pose and optional EMF loading.
+
+Compared with the original 1.2.15 JAR, 134 of the 136 existing class files are byte-identical. The only changes to existing classes are in the optional mixin selector and the reduced-tick version check. The one added class is the invisible-player layer pose hook. Its bytecode matches the 1.2.20-dev scarf fix. The only extra mixin registration is client-side.
+
+The production JAR has SHA-256 `7d5afc8b50bcf85904ba36b4f069e3d3ccf29e44489dc861cf4760858aa1ae4f`. Both gameplay checks used disposable Minecraft 1.21.1 packs on NeoForge 21.1.265.
+
+| Scenario | Result |
+|---|---|
+| Entity Culling 1.12.2 and Sable 2.0.6 | 69 natural-wall checks and 54 seeded stale-state checks passed across 6,990 tick observations. A real moving platform carried client-created remote players through occlusion, reentry, detachment and support removal. [Checks and raw observations](verification/1.2.15-backport.1/culling/REPORT.md) |
+| Scarf of Invisibility and vanilla invisibility | On a dedicated server, the wearer in rear third person and a separate multiplayer observer each recorded a Fresh pose on 220/220 active-scarf frames. Armor, backpack and glove torso yaw matched, and the skin emitted zero vertices. Vanilla invisibility also passed, and removing the scarf restored visible skin. The private server used disabled impact-ragdoll settings. [Scarves, controls and raw frames](verification/1.2.15-backport.1/scarf/SCARF.md) |
+
+[Production JAR comparison](verification/1.2.15-backport.1/artifact-comparison.json) · [Unit-test counts](verification/1.2.15-backport.1/unit-results.json)
+
 # Version 1.2.15 verification record
 
 ## Entity Culling 1.12.1 follow-up — 2026-11-13

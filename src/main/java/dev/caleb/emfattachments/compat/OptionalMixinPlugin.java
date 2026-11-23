@@ -1,10 +1,12 @@
 package dev.caleb.emfattachments.compat;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.BiPredicate;
 import java.util.function.Predicate;
 import net.neoforged.fml.loading.FMLLoader;
+import org.apache.maven.artifact.versioning.ArtifactVersion;
 import org.apache.maven.artifact.versioning.DefaultArtifactVersion;
 import org.objectweb.asm.tree.ClassNode;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
@@ -32,6 +34,9 @@ public final class OptionalMixinPlugin implements IMixinConfigPlugin {
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
         if (Boolean.getBoolean("emfattachments.disable")) {
             return false;
+        }
+        if (mixinClassName.endsWith(".InvisiblePlayerLayerPoseMixin")) {
+            return discoveredVersionIs("entity_model_features", "3.3.12");
         }
         if (mixinClassName.endsWith(".AetherCapeLookupMixin")) {
             return modPresent("aether") && modPresent("accessories")
@@ -216,10 +221,19 @@ public final class OptionalMixinPlugin implements IMixinConfigPlugin {
     }
 
     private static boolean discoveredVersionAtLeast(String modId, String minimum) {
+        return discoveredVersion(modId).filter(version -> version.compareTo(new DefaultArtifactVersion(minimum)) >= 0)
+                .isPresent();
+    }
+
+    private static boolean discoveredVersionIs(String modId, String expected) {
+        return discoveredVersion(modId).filter(version -> version.toString().equals(expected)).isPresent();
+    }
+
+    private static Optional<ArtifactVersion> discoveredVersion(String modId) {
         var loadingMods = FMLLoader.getLoadingModList();
         var file = loadingMods == null ? null : loadingMods.getModFileById(modId);
-        return file != null && file.getMods().stream().anyMatch(mod -> mod.getModId().equals(modId)
-                && mod.getVersion().compareTo(new DefaultArtifactVersion(minimum)) >= 0);
+        if (file == null) return Optional.empty();
+        return file.getMods().stream().filter(mod -> mod.getModId().equals(modId)).findFirst().map(mod -> mod.getVersion());
     }
 
     @Override public void onLoad(String mixinPackage) {}
