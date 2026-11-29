@@ -88,13 +88,14 @@ class InvisiblePlayerLayerPoseTest {
         assertEquals(1,hook.allow());
     }
 
-    @Test void onlyTheClientWithTheVerifiedEmfVersionEnablesTheHook() throws Exception {
+    @Test void onlyClientsWithAnExplicitlySupportedEmfReleaseEnableTheHook() throws Exception {
         var fixture=new MixinDiscoveryFixture();
-        for(String version : new String[]{"","3.3.11","3.3.12","3.3.13"}) {
+        for(String version : new String[]{"","3.3.11","3.3.12","3.3.13","3.3.14-rc1","3.3.14","3.3.15"}) {
             var versions=version.isEmpty() ? Map.<String,DefaultArtifactVersion>of()
                     : Map.of("entity_model_features",new DefaultArtifactVersion(version));
             var plugin=fixture.selector(versions::containsKey,(mod,min)->false,versions);
-            assertEquals(version.equals("3.3.12"),plugin.shouldApplyMixin(RENDERER.replace('/','.'),MIXIN.replace('/','.')));
+            assertEquals(version.equals("3.3.12") || version.equals("3.3.14"),
+                    plugin.shouldApplyMixin(RENDERER.replace('/','.'),MIXIN.replace('/','.')), version);
         }
         try(var in=getClass().getResourceAsStream("/emfattachments.mixins.json")) {
             assertNotNull(in);

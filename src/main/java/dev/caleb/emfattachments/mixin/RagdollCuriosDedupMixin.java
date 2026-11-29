@@ -38,7 +38,7 @@ public abstract class RagdollCuriosDedupMixin {
     }
 
     @WrapOperation(method = "lambda$render$1",
-            at = @At(value = "INVOKE", target = "Ltop/theillusivec4/curios/api/client/ICurioRenderer;render(Lnet/minecraft/world/item/ItemStack;Ltop/theillusivec4/curios/api/SlotContext;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/entity/RenderLayerParent;Lnet/minecraft/client/renderer/MultiBufferSource;IFFFFFF)V"), require = 1)
+            at = @At(value = "INVOKE", target = "Ltop/theillusivec4/curios/api/client/ICurioRenderer;render(Lnet/minecraft/world/item/ItemStack;Ltop/theillusivec4/curios/api/SlotContext;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/entity/RenderLayerParent;Lnet/minecraft/client/renderer/MultiBufferSource;IFFFFFF)V"), require = 0, expect = 0)
     private static void emfattachments$skipBridgedDuplicate(ICurioRenderer renderer, ItemStack stack,
             SlotContext context, PoseStack pose, RenderLayerParent<?, ?> parent, MultiBufferSource buffers,
             int light, float walk, float amount, float partial, float age, float yaw, float pitch, Operation<Void> original) {

@@ -17,7 +17,6 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.RenderLayerParent;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 
 /** Controlled calls to the installed native helpers, separate from real Revival lifecycle screenshots. */
@@ -26,7 +25,7 @@ public final class RevivalFaceHelperProbe {
     public static Map<String,Object> run(boolean baseline) {
         var report=new LinkedHashMap<String,Object>(); var rows=new ArrayList<Map<String,Object>>(); var failures=new ArrayList<String>();
         report.put("cases",rows);report.put("failures",failures);
-        report.put("scope","Installed live/stored helper calls over all six physical parts, actual emitted texture vertices. Same live owner; no fake downed state. Curios-only cosmetic behavior is diagnostic because native Curios snapshots store the functional item.");
+        report.put("scope","Installed live and stored helper calls on all six physical parts, measuring emitted texture vertices with the same live owner.");
         var mc=Minecraft.getInstance();var cap=AccessoriesCapability.get(mc.player);
         var saved=new LinkedHashMap<String,List<ItemStack>>();var cosmetics=new LinkedHashMap<String,List<ItemStack>>();var flags=new LinkedHashMap<String,List<Boolean>>();
         Field activeModel=null,activePart=null;Object priorModel=null,priorPart=null;
@@ -40,7 +39,10 @@ public final class RevivalFaceHelperProbe {
                 public ResourceLocation getTextureLocation(RagdollDollEntity ignored){return mc.player.getSkin().texture();}
             };
             activeModel.set(null,model);
-            Method storedA=helper("AccessoriesRenderHelper",true),storedC=helper("CuriosRenderHelper",true),liveA=helper("AccessoriesRenderHelper",false),liveC=helper("CuriosRenderHelper",false);
+            Method storedA = RagdollProbeHelpers.helper("AccessoriesRenderHelper", true);
+            Method storedC = RagdollProbeHelpers.helper("CuriosRenderHelper", true);
+            Method liveA = RagdollProbeHelpers.helper("AccessoriesRenderHelper", false);
+            Method liveC = RagdollProbeHelpers.helper("CuriosRenderHelper", false);
             for(String scenario:List.of("face_visible","face_hidden","cosmetic_whoopee_visible","cosmetic_whoopee_hidden","distinct_cosmetic_visible","hat_visible","hand_control","feet_control")) {
                 cap.getContainers().values().forEach(c->{c.getAccessories().clearContent();c.getCosmeticAccessories().clearContent();});
                 String slot=scenario.startsWith("hat")?"hat":scenario.startsWith("hand")?"hand":scenario.startsWith("feet")?"shoes":"face";
@@ -50,22 +52,33 @@ public final class RevivalFaceHelperProbe {
                 ItemStack cosmetic=scenario.startsWith("cosmetic")?item("artifacts:whoopee_cushion"):scenario.startsWith("distinct")?item("artifacts:snorkel"):ItemStack.EMPTY;
                 boolean visible=!scenario.endsWith("hidden");container.getAccessories().setItem(0,normal);container.getCosmeticAccessories().setItem(0,cosmetic);container.renderOptions().set(0,visible);
                 ItemStack effective=cosmetic.isEmpty()?normal:cosmetic;
-                Map<String,List<ItemStack>> snapshotA=Map.of(slot,List.of(effective.copy())),snapshotC=Map.of(curioSlot,List.of(normal.copy()));
                 String texture=BuiltInRegistries.ITEM.getKey(effective.getItem()).getPath();
                 for(boolean stored:new boolean[]{true,false})for(boolean withA:new boolean[]{true,false}) {
                     var row=new LinkedHashMap<String,Object>();rows.add(row);row.put("scenario",scenario);row.put("source",stored?"stored":"live");row.put("path",withA?"accessories_then_curios":"curios_only");row.put("visible",visible);
-                    row.put("normal",normal.toString());row.put("cosmetic",cosmetic.toString());row.put("storedAccessories",snapshotA.toString());row.put("storedCurios",snapshotC.toString());
+                    row.put("normal", normal.toString());row.put("cosmetic", cosmetic.toString());
                     var partCounts=new LinkedHashMap<String,Integer>();RevivalFaceRenderProbe.reset();RevivalFaceRenderProbe.active=true;
                     for(BodyPart part:BodyPart.values()) {
                         model.setAllVisible(true);activePart.set(null,part);Counts counts=new Counts();
                         try(var ledger=RagdollAccessoryDrawScope.open()) {
-                            if(stored){if(withA)storedA.invoke(null,part,snapshotA,mc.player,parent,new PoseStack(),counts,15728880,.5f);storedC.invoke(null,part,snapshotC,mc.player,parent,new PoseStack(),counts,15728880,.5f);}
-                            else {if(withA)liveA.invoke(null,part,mc.player,parent,new PoseStack(),counts,15728880,.5f);liveC.invoke(null,part,mc.player,parent,new PoseStack(),counts,15728880,.5f);}
+                            if (stored) {
+                                var snapshot = RagdollProbeHelpers.snapshot(mc.player, part, slot, curioSlot,
+                                        List.of(normal), List.of(cosmetic), List.of(visible));
+                                row.put("storedAccessories", snapshot.block().getAccessoriesItems().toString());
+                                row.put("storedCurios", snapshot.block().getCurioItems().toString());
+                                if (withA) storedA.invoke(null, part, snapshot.accessories(), mc.player, parent,
+                                        new PoseStack(), counts, 15728880, .5f);
+                                storedC.invoke(null, part, snapshot.curios(), mc.player, parent,
+                                        new PoseStack(), counts, 15728880, .5f);
+                            } else {
+                                if(withA)liveA.invoke(null,part,mc.player,parent,new PoseStack(),counts,15728880,.5f);liveC.invoke(null,part,mc.player,parent,new PoseStack(),counts,15728880,.5f);
+                            }
                         }
                         partCounts.put(part.name(),counts.forTexture(texture));
                     }
                     row.put("effectiveTextureVerticesByPart",partCounts);row.put("geometry",RevivalFaceRenderProbe.snapshot());
-                    boolean headCase=slot.equals("face")||slot.equals("hat"),cosmeticFallback=!withA&&!cosmetic.isEmpty();
+                    boolean headCase=slot.equals("face")||slot.equals("hat");
+                    boolean cosmeticFallback = !withA && !cosmetic.isEmpty()
+                            && (!stored || !TestOptionalMixinPlugin.blockSnapshots());
                     boolean passed=true;
                     if(headCase&&!cosmeticFallback){int head=partCounts.getOrDefault("HEAD",0),other=partCounts.entrySet().stream().filter(e->!e.getKey().equals("HEAD")).mapToInt(Map.Entry::getValue).sum();passed=visible?head>0&&other==0:head==0&&other==0;
                         // Both native paths must not emit the same head accessory in a combined invocation.
@@ -88,10 +101,6 @@ public final class RevivalFaceHelperProbe {
         return report;
     }
     static ItemStack item(String id){var s=BuiltInRegistries.ITEM.get(ResourceLocation.parse(id)).getDefaultInstance();if(s.isEmpty())throw new IllegalStateException("Missing "+id);return s;}
-    private static Method helper(String name,boolean stored)throws Exception {
-        Class<?> c=Class.forName("dev.leo.sableplayerragdoll.neoforge.client."+name);
-        Method m=stored?c.getDeclaredMethod("renderFromStored",BodyPart.class,Map.class,LivingEntity.class,RenderLayerParent.class,PoseStack.class,MultiBufferSource.class,int.class,float.class):c.getDeclaredMethod("render",BodyPart.class,LivingEntity.class,RenderLayerParent.class,PoseStack.class,MultiBufferSource.class,int.class,float.class);m.setAccessible(true);return m;
-    }
     private static final class Counts implements MultiBufferSource {
         final Map<String,Integer> byType=new LinkedHashMap<>();
         public VertexConsumer getBuffer(net.minecraft.client.renderer.RenderType type){return new Sink(this,type.toString());}

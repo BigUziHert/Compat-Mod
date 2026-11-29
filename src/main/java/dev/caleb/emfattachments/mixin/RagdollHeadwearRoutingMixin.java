@@ -22,7 +22,7 @@ public abstract class RagdollHeadwearRoutingMixin {
     }
 
     @WrapOperation(method = "render", at = @At(value = "INVOKE",
-            target = "Ldev/leo/sableplayerragdoll/neoforge/client/AccessoriesRenderHelper;slotIndexBelongsToPart(Ljava/lang/String;ILdev/leo/sableplayerragdoll/block/entity/RagdollPartBlockEntity$BodyPart;)Z"), require = 1)
+            target = "Ldev/leo/sableplayerragdoll/neoforge/client/AccessoriesRenderHelper;slotIndexBelongsToPart(Ljava/lang/String;ILdev/leo/sableplayerragdoll/block/entity/RagdollPartBlockEntity$BodyPart;)Z"), require = 0, expect = 0)
     private static boolean emfattachments$liveHeadItem(String slot, int index, BodyPart part,
             Operation<Boolean> original, @Local(argsOnly = true) LivingEntity entity) {
         return RagdollHeadwearRouting.belongsToPart(

@@ -204,9 +204,12 @@ def prepare(args):
         if not jar.name.startswith(excluded):
             shutil.copy2(jar, mods / jar.name)
     if args.emf:
-        for prefix in ('entity_model_features-', 'entity_texture_features-', 'emf_compat_'):
-            for jar in (test_runtime.INSTANCE / 'mods').glob(prefix + '*.jar*'):
-                shutil.copy2(jar, mods / jar.name.removesuffix('.disabled'))
+        source = test_runtime.INSTANCE / 'mods'
+        for prefix in ('entity_model_features-', 'entity_texture_features-'):
+            jar = test_runtime.one_mod(source, prefix)
+            shutil.copy2(jar, mods / jar.name.removesuffix('.disabled'))
+        for bridge in source.glob('emf_compat_*.jar'):
+            shutil.copy2(bridge, mods / bridge.name)
     if args.firstperson:
         shutil.copy2(args.firstperson, mods / args.firstperson.name.removesuffix('.disabled'))
     shutil.copy2(release, mods / release.name)
@@ -299,11 +302,12 @@ if __name__ == '__main__':
     parser.add_argument('action', choices=('prepare','launch','collect'))
     parser.add_argument('--label', required=True)
     parser.add_argument('--version', default=test_runtime.MOD_VERSION)
-    parser.add_argument('--jar', type=Path, default=ROOT / f'build/libs/emf-attachments-compat-1.21.1-{test_runtime.MOD_VERSION}.jar')
+    parser.add_argument('--jar', type=Path)
     parser.add_argument('--emf', action='store_true')
     parser.add_argument('--firstperson', type=Path)
     parser.add_argument('--world', type=Path, default=ROOT / '.local/without-firstperson/.local/client/saves/AttachmentTest')
     args = parser.parse_args()
+    args.jar = args.jar or test_runtime.release_jar(args.version)
     if not args.label or any(c not in 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_' for c in args.label):
         raise ValueError('Invalid label')
     runtime = BASE / args.label / '.local/client'

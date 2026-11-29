@@ -23,7 +23,7 @@ public abstract class FirstPersonCombatLogicMixin {
     @Inject(method = {
             "hideArmsAndItems(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemStack;)Z",
             "dynamicHandsEnabled(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemStack;)Z"},
-            at = @At("HEAD"), cancellable = true, require = 1)
+            at = @At("HEAD"), cancellable = true, require = 2, allow = 2)
     private void emfattachments$keepAnimatedBodyHands(LivingEntity entity, ItemStack mainHand, ItemStack offHand,
                                                      CallbackInfoReturnable<Boolean> cir) {
         if (entity == Minecraft.getInstance().player && FirstPersonCombat.ownsCombatRendering()) cir.setReturnValue(false);

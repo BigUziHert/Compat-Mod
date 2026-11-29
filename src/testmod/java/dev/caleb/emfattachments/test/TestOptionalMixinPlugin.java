@@ -3,6 +3,7 @@ package dev.caleb.emfattachments.test;
 import java.util.List;
 import java.util.Set;
 import net.neoforged.fml.loading.FMLLoader;
+import org.apache.maven.artifact.versioning.DefaultArtifactVersion;
 import org.objectweb.asm.tree.ClassNode;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
 import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
@@ -11,6 +12,11 @@ import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
 public final class TestOptionalMixinPlugin implements IMixinConfigPlugin {
     private static boolean loaded(String id) {
         return FMLLoader.getLoadingModList().getModFileById(id) != null;
+    }
+    static boolean blockSnapshots() {
+        var file = FMLLoader.getLoadingModList().getModFileById("sable_player_ragdoll");
+        return file != null && file.getMods().stream().anyMatch(mod -> mod.getModId().equals("sable_player_ragdoll")
+                && mod.getVersion().compareTo(new DefaultArtifactVersion("0.7.5")) >= 0);
     }
     @Override public boolean shouldApplyMixin(String target, String mixin) {
         if (Boolean.getBoolean("emfattachments.sableAuditOnly")
@@ -29,6 +35,7 @@ public final class TestOptionalMixinPlugin implements IMixinConfigPlugin {
         if (mixin.contains("ArtificeBodyGeometry")) return loaded("emfattachments") && loaded("firstperson") && loaded("irons_artifice")
                 && (!mixin.contains("Emf")||loaded("entity_model_features"));
         if (mixin.contains("ArtificeEmf")) return loaded("irons_artifice") && loaded("entity_model_features");
+        if (mixin.endsWith(".ArtificeRagdollSnapshotAccess")) return blockSnapshots();
         if (mixin.contains("ArtificeRagdoll")) return loaded("sable_player_ragdoll") && loaded("accessories") && loaded("curios");
         if (mixin.contains("ArtificeWearable")) return loaded("accessories");
         if (mixin.contains("Artifice")) return loaded("irons_artifice");

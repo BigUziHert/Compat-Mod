@@ -12,10 +12,12 @@ import org.objectweb.asm.tree.InsnNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
 import org.objectweb.asm.tree.VarInsnNode;
+import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class SableReducedTickLinkerTest {
+    private final MixinDiscoveryFixture discovery = new MixinDiscoveryFixture();
     private static final String DESC = "(Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfo;)V";
     private static final List<String> ORDER = List.of("sable$updateLastSubLevelId",
             "sable$updateSubLevelPosition", "sable$tickInject");
@@ -78,8 +80,11 @@ class SableReducedTickLinkerTest {
             assertTrue(plugin("2.0.6", "1.12.2").shouldApplyMixin("unused", mixin));
             assertFalse(plugin("2.0.5", "1.12.0").shouldApplyMixin("unused", mixin));
             assertFalse(plugin("2.0.7", "1.12.0").shouldApplyMixin("unused", mixin));
+            assertFalse(plugin("2.0.7-beta", "1.12.0").shouldApplyMixin("unused", mixin));
+            assertFalse(plugin("2.0.6.1", "1.12.0").shouldApplyMixin("unused", mixin));
             assertFalse(plugin("2.0.6", "1.11.3").shouldApplyMixin("unused", mixin));
             assertFalse(plugin("2.0.6", "1.12.3").shouldApplyMixin("unused", mixin));
+            assertFalse(plugin("2.0.6", "1.12.3-rc1").shouldApplyMixin("unused", mixin));
             assertFalse(plugin("2.0.6", "1.13.0").shouldApplyMixin("unused", mixin));
             assertFalse(new OptionalMixinPlugin(mod -> !mod.equals("sable"), (mod, min) -> false)
                     .shouldApplyMixin("unused", mixin));
@@ -88,10 +93,11 @@ class SableReducedTickLinkerTest {
                 "dev.caleb.emfattachments.mixin.SablePlayerEntityCullingMixin"));
     }
 
-    private static OptionalMixinPlugin plugin(String sable, String culling) {
-        Map<String, String> versions = Map.of("sable", sable, "entityculling", culling);
-        return new OptionalMixinPlugin(versions::containsKey, (mod, min) ->
-                new DefaultArtifactVersion(versions.get(mod)).compareTo(new DefaultArtifactVersion(min)) >= 0);
+    private IMixinConfigPlugin plugin(String sable, String culling) {
+        var versions = Map.of("sable", new DefaultArtifactVersion(sable),
+                "entityculling", new DefaultArtifactVersion(culling));
+        return discovery.selector(versions::containsKey,
+                (mod, min) -> versions.get(mod).compareTo(new DefaultArtifactVersion(min)) >= 0, versions);
     }
 
     private static void assertNotLinked(ClassNode entity) {

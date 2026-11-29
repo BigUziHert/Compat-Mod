@@ -1,14 +1,19 @@
+import argparse
 import hashlib
 import json
 from datetime import datetime, timezone
 from pathlib import Path
+from build_version import MOD_VERSION as version, ROOT as root, release_jar
 
-root = Path(__file__).resolve().parents[1]
-instance = Path('C:/Users/caleb/curseforge/minecraft/Instances/Modded Minecraft')
+parser = argparse.ArgumentParser(description='Record the installed build after testing in both FirstPerson modes.')
+parser.add_argument('--instance', type=Path, default=Path.home() / 'curseforge/minecraft/Instances/Modded Minecraft')
+parser.add_argument('--configuration-snapshot', type=Path,
+                    help='Pre-install JSON with firstPersonActive and config SHA-256 values to verify')
+args = parser.parse_args()
+instance = args.instance
 mods = instance / 'mods'
 out = root / 'verification'
-version = '1.2.3'
-name = f'emf-attachments-compat-1.21.1-{version}.jar'
+name = release_jar().name
 
 def digest(path):
     value = hashlib.sha256()
@@ -25,31 +30,36 @@ assert not list(mods.glob('fpm_x_compat-*')), 'Rejected companion remains in the
 assert [p.name for p in mods.glob('emf-attachments-compat-*.jar*')] == [name], 'Duplicate or test harness found'
 assert not list((root / '.local/without-firstperson/.local/client/mods').glob('firstperson-*.jar')), 'Physical-absence runtime still contains active FirstPerson'
 assert list((root / '.local/client/mods').glob('firstperson-*.jar')), 'FirstPerson-present runtime lacks FirstPerson'
-configuration_snapshot = 'verification/onion-hand/before-change.json'
-before = json.loads((root / configuration_snapshot).read_text(encoding='utf-8-sig'))
-preserved_configs = before['configs']
 firstperson_active = bool(list(mods.glob('firstperson-*.jar')))
-assert firstperson_active == before['firstPersonActive'], 'FirstPerson activation changed during this fix'
-for config_name, expected_hash in preserved_configs.items():
-    assert digest(instance / 'config' / config_name) == expected_hash.upper(), f'User config changed: {config_name}'
+config_evidence = {}
+if args.configuration_snapshot:
+    before = json.loads(args.configuration_snapshot.read_text(encoding='utf-8-sig'))
+    assert firstperson_active == before['firstPersonActive'], 'FirstPerson activation changed'
+    for config_name, expected_hash in before['configs'].items():
+        assert digest(instance / 'config' / config_name) == expected_hash.upper(), f'Config changed: {config_name}'
+    config_evidence = dict(configurationSnapshot=str(args.configuration_snapshot),
+                           preservedConfigSha256=before['configs'], firstPersonActivationPreserved=True)
+    if 'firstperson.json' in before['configs']:
+        config_evidence.update(firstPersonConfigUnchanged=True,
+                               firstPersonConfigSha256=before['configs']['firstperson.json'].upper())
 
-previous = json.loads((out / 'environment.json').read_text())
-if previous['mainJar'] != name:
-    previous_version = previous['mainJar'].removeprefix('emf-attachments-compat-1.21.1-').removesuffix('.jar')
-    archive = out / f'environment-{previous_version}.json'
-    if not archive.exists():
-        archive.write_text(json.dumps(previous, indent=2), encoding='utf-8')
+out.mkdir(exist_ok=True)
+current_record = out / 'environment.json'
+if current_record.exists():
+    previous = json.loads(current_record.read_text())
+    if previous['mainJar'] != name or previous['mainSha256'] != main_hash:
+        previous_version = previous['mainJar'].removeprefix('emf-attachments-compat-1.21.1-').removesuffix('.jar')
+        archive = out / f'environment-{previous_version}-{previous["mainSha256"][:12]}.json'
+        if not archive.exists():
+            archive.write_text(json.dumps(previous, indent=2), encoding='utf-8')
 data = {
     'recordedAtUtc': datetime.now(timezone.utc).isoformat(),
-    'minecraft': '1.21.1', 'neoforge': '21.1.264', 'mainJar': name, 'mainSha256': main_hash,
+    'minecraft': '1.21.1', 'neoforge': json.loads((instance / 'minecraftinstance.json').read_text(
+        encoding='utf-8-sig'))['baseModLoader']['forgeVersion'], 'mainJar': name, 'mainSha256': main_hash,
     'installedEqualsTested': True,
     'replacedCompanionAbsent': True,
     'firstPersonEnabled': firstperson_active,
-    'firstPersonActivationPreserved': True,
-    'firstPersonConfigUnchanged': True,
-    'firstPersonConfigSha256': preserved_configs['firstperson.json'].upper(),
-    'configurationSnapshot': configuration_snapshot,
-    'preservedConfigSha256': preserved_configs,
+    **config_evidence,
     'harnessInstalledInUserInstance': False,
     'testHarnessSha256': digest(root / 'build/libs' / f'emf-attachments-compat-1.21.1-{version}-test-harness.jar'),
     'mods': [{'name': p.name, 'sha256': digest(p)} for p in sorted(mods.glob('*.jar'))],

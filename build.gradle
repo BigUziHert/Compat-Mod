@@ -1,10 +1,18 @@
+import java.util.zip.ZipFile
+import org.tomlj.Toml
+
+buildscript {
+    repositories { mavenCentral() }
+    dependencies { classpath 'org.tomlj:tomlj:1.1.1' }
+}
+
 plugins {
     id 'java-library'
     id 'net.neoforged.moddev' version '2.0.146'
 }
 
 group = 'dev.caleb.emfattachments'
-version = '1.2.15-backport.1'
+version = '1.2.23'
 base { archivesName = 'emf-attachments-compat-1.21.1' }
 java {
     toolchain.languageVersion = JavaLanguageVersion.of(21)
@@ -13,6 +21,13 @@ java {
 repositories {
     mavenCentral()
     maven { url = 'https://maven.bawnorton.com/releases' }
+    exclusiveContent {
+        forRepository { maven { url = 'https://api.modrinth.com/maven' } }
+        filter {
+            includeModule('maven.modrinth', 'entityculling')
+            includeModule('maven.modrinth', 'first-person-model')
+        }
+    }
 }
 sourceSets {
     test {
@@ -23,21 +38,79 @@ sourceSets {
         compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
         runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
     }
+    perfmod {
+        // Use only external APIs so the benchmark also runs without the product installed.
+        compileClasspath += sourceSets.main.compileClasspath
+    }
 }
 neoForge {
-    version = '21.1.264'
+    version = providers.gradleProperty('neoForgeVersion').get()
     mods { emfattachments { sourceSet sourceSets.main } }
 }
-def instanceMods = providers.gradleProperty('instanceMods').orElse('C:/Users/caleb/curseforge/minecraft/Instances/Modded Minecraft/mods')
+def instanceMods = file(providers.gradleProperty('instanceMods').getOrElse(
+        "${System.getProperty('user.home')}/curseforge/minecraft/Instances/Modded Minecraft/mods"))
+
+// Only disabled NeoForge/Forge mods without an active provider belong on the compile classpath.
+def modIds = { File jar ->
+    new ZipFile(jar).withCloseable { zip ->
+        def metadata = zip.getEntry('META-INF/neoforge.mods.toml') ?: zip.getEntry('META-INF/mods.toml')
+        if (!metadata) return []
+        def mods = zip.getInputStream(metadata).withCloseable { Toml.parse(it).getArray('mods') }
+        return mods == null ? [] : (0..<mods.size()).collect { mods.getTable(it).getString('modId') }
+    }
+}
+def selectedMods = {
+    if (!instanceMods.isDirectory()) {
+        throw new GradleException("Mod dependency directory does not exist: ${instanceMods}. Supply -PinstanceMods=/path/to/mods.")
+    }
+    def jars = fileTree(dir: instanceMods, include: ['*.jar', '*.jar.disabled'],
+            exclude: ['fpm_x_compat-*', 'emf-attachments-compat-*']).files.sort()
+    def active = jars.findAll { it.name.endsWith('.jar') }
+    def disabled = jars - active
+    def firstPerson = providers.gradleProperty('firstPersonJar').orNull
+    def activeIds = active.collectMany { modIds(it) }.toSet()
+    if (firstPerson != null && !activeIds.contains('firstperson')) {
+        def api = file(firstPerson)
+        if (!api.isFile() || !modIds(api).contains('firstperson')) {
+            throw new GradleException("Expected a FirstPerson mod jar at ${api} (-PfirstPersonJar).")
+        }
+        active.add(api)
+        activeIds.addAll(modIds(api))
+    }
+    def fallbacks = [:]
+    disabled.each { jar ->
+        def ids = modIds(jar)
+        if (ids && ids.disjoint(activeIds)) {
+            ids.each { id ->
+                def previous = fallbacks.put(id, jar)
+                if (previous != null) {
+                    throw new GradleException("Multiple disabled jars provide ${id}: ${previous.name}, ${jar.name}. Select one in -PinstanceMods.")
+                }
+            }
+        }
+    }
+    def compileJars = active + fallbacks.values().unique()
+    if (!activeIds.contains('firstperson') && !fallbacks.containsKey('firstperson')) {
+        compileJars.add(configurations.firstPersonCompileApi.singleFile)
+    }
+    return compileJars
+}.memoize()
+def compileMods = files { selectedMods() }
+def requiredJar = { jars, label ->
+    if (jars.size() != 1) {
+        throw new GradleException("Expected one ${label} in ${instanceMods}, found ${jars.size()}: ${jars*.name}. Check -PinstanceMods.")
+    }
+    return jars.first()
+}
 // Sable exposes companion types from a nested jar. Extract that API for javac
 // only; Sable remains responsible for supplying it at runtime.
 def sableCompanionApi = layout.buildDirectory.file('optional-api/sable-companion.jar')
 def extractSableCompileApi = tasks.register('extractSableCompileApi') {
-    def sableJars = fileTree(dir: instanceMods.get(), include: ['sable-neoforge-*.jar'])
+    def sableJars = compileMods.filter { it.name.startsWith('sable-neoforge-') }
     inputs.files(sableJars)
     outputs.file(sableCompanionApi)
     doLast {
-        def companion = zipTree(sableJars.singleFile).matching {
+        def companion = zipTree(requiredJar(sableJars.files, 'Sable NeoForge jar')).matching {
             include 'META-INF/jarjar/sable-companion-common-*.jar'
         }.singleFile
         copy {
@@ -47,29 +120,47 @@ def extractSableCompileApi = tasks.register('extractSableCompileApi') {
         }
     }
 }
+// Keep test fixtures and the optional compile API out of the published mod.
+configurations {
+    firstPersonCompileApi { canBeConsumed = false }
+    entityCullingLegacyJar { canBeConsumed = false }
+}
+def legacyCulling = providers.gradleProperty('entityCullingLegacyJar').orElse(providers.systemProperty('entityCullingLegacyJar'))
 dependencies {
+    firstPersonCompileApi 'maven.modrinth:first-person-model:eaj8cYpD@jar' // 2.7.3, NeoForge 1.21.1
+    entityCullingLegacyJar(legacyCulling.isPresent() ? files(legacyCulling.get()) : 'maven.modrinth:entityculling:eieYbWYb@jar')
     compileOnly files(sableCompanionApi).builtBy(extractSableCompileApi)
     compileOnly 'com.github.bawnorton.mixinsquared:mixinsquared-common:0.3.7'
     jarJar(implementation('com.github.bawnorton.mixinsquared:mixinsquared-neoforge:0.3.7')) {
         version { strictly '[0.3.7,)'; prefer '0.3.7' }
     }
-    compileOnly fileTree(dir: instanceMods.get(), include: ['*.jar', '*.jar.disabled'], exclude: ['fpm_x_compat-*', 'emf-attachments-compat-*'])
-    // Keep optional APIs available to compilation/tests when disabled in the user's pack.
-    if (providers.gradleProperty('firstPersonJar').isPresent()) {
-        compileOnly files(providers.gradleProperty('firstPersonJar').get())
-    }
+    compileOnly compileMods
     testImplementation platform('org.junit:junit-bom:5.11.4')
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
-tasks.named('jar') { from('LICENSE') { into 'META-INF' } }
+tasks.withType(Jar).configureEach { from('LICENSE') { into 'META-INF' } }
+tasks.withType(ProcessResources).matching { it.name in ['processResources', 'processTestmodResources'] }.configureEach {
+    inputs.property('modVersion', project.version)
+    filesMatching('META-INF/neoforge.mods.toml') { expand(modVersion: project.version) }
+}
 tasks.withType(AbstractArchiveTask).configureEach {
     preserveFileTimestamps = false
     reproducibleFileOrder = true
 }
-test { useJUnitPlatform() }
+test {
+    useJUnitPlatform()
+    def fixture = configurations.entityCullingLegacyJar
+    inputs.files(fixture).withPropertyName('entityCullingLegacyJar').withPathSensitivity(PathSensitivity.NONE)
+    doFirst { systemProperty 'entityCullingLegacyJar', fixture.singleFile.absolutePath }
+}
 tasks.register('testModJar', Jar) {
     archiveClassifier = 'test-harness'
     from sourceSets.testmod.output
+}
+tasks.register('perfModJar', Jar) {
+    archiveFileName = 'emfattachments-perf-1.21.1.jar'
+    destinationDirectory = layout.buildDirectory.dir('perf-libs')
+    from sourceSets.perfmod.output
 }

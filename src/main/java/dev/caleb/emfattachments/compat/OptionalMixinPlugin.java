@@ -3,6 +3,7 @@ package dev.caleb.emfattachments.compat;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BiPredicate;
 import java.util.function.Predicate;
 import net.neoforged.fml.loading.FMLLoader;
@@ -14,6 +15,9 @@ import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
 
 /** Checks discovered mod metadata without loading optional classes during mixin discovery. */
 public final class OptionalMixinPlugin implements IMixinConfigPlugin {
+    private static final Set<String> INVISIBLE_POSE_EMF_VERSIONS = Set.of("3.3.12", "3.3.14");
+    private static final Set<String> EMF_LOCATOR_RAGDOLL_VERSIONS = Set.of("0.7.2", "0.7.5", "0.8.1");
+    private final AtomicBoolean loggedUnsupportedPoseVersion = new AtomicBoolean();
     private final Predicate<String> discoveredMods;
     private final BiPredicate<String, String> versionAtLeast;
 
@@ -36,20 +40,33 @@ public final class OptionalMixinPlugin implements IMixinConfigPlugin {
             return false;
         }
         if (mixinClassName.endsWith(".InvisiblePlayerLayerPoseMixin")) {
-            return discoveredVersionIs("entity_model_features", "3.3.12");
+            var version = discoveredVersion("entity_model_features");
+            if (version.isEmpty()) return false;
+            if (INVISIBLE_POSE_EMF_VERSIONS.contains(version.get().toString())) return true;
+            if (loggedUnsupportedPoseVersion.compareAndSet(false, true)) {
+                org.slf4j.LoggerFactory.getLogger("emfattachments").info(
+                        "Skipping the invisible-equipment pose hook on unverified EMF {}", version.get());
+            }
+            return false;
+        }
+        if (mixinClassName.endsWith(".MobRagdollEmfLocatorMixin")) {
+            return modPresent("entity_model_features") && discoveredVersion("sable_player_ragdoll")
+                    .map(Object::toString).filter(EMF_LOCATOR_RAGDOLL_VERSIONS::contains).isPresent();
         }
         if (mixinClassName.endsWith(".AetherCapeLookupMixin")) {
             return modPresent("aether") && modPresent("accessories")
                     && !Boolean.getBoolean("emfattachments.aetherParallelCapeLookup");
         }
-        if (mixinClassName.endsWith(".RagdollHeadwearRoutingMixin")
+        if (mixinClassName.endsWith(".RagdollCosmeticAccess")
+                || mixinClassName.endsWith(".RagdollHeadwearRoutingMixin")
                 || mixinClassName.endsWith(".RagdollCuriosHeadwearRoutingMixin")) {
             return modPresent("sable_player_ragdoll") && modPresent("accessories")
                     && modPresent("curios") && modPresent("accessories_compat_layer")
                     && versionAtLeast.test("sable_player_ragdoll", "0.7.5");
         }
         if (mixinClassName.endsWith(".ArtificeFirstPersonAccessoriesMixin")) {
-            return modPresent("irons_artifice") && modPresent("accessories");
+            return modPresent("irons_artifice") && modPresent("accessories")
+                    && versionAtLeast.test("irons_artifice", "1.21.1-1.1.1");
         }
         if (mixinClassName.endsWith(".ArtificeSixShooterGunHandMixin")
                 || mixinClassName.endsWith(".ArtificeSixShooterOffhandMixin")) {
@@ -78,7 +95,7 @@ public final class OptionalMixinPlugin implements IMixinConfigPlugin {
         if (mixinClassName.endsWith(".SableReducedTickAccessMixin")
                 || mixinClassName.endsWith(".SablePlayerReducedTickMixin")) {
             return modPresent("sable") && modPresent("entityculling")
-                    && SableReducedTickLinker.supported(versionAtLeast);
+                    && SableReducedTickLinker.supported(OptionalMixinPlugin::discoveredVersionIs);
         }
         if (mixinClassName.endsWith(".SableSleepingRotationMixin")
                 || mixinClassName.endsWith(".SableSleepingNameTagMixin")) {

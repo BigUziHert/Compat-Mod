@@ -26,7 +26,7 @@ public abstract class RagdollAccessoriesDedupMixin {
     }
 
     @WrapOperation(method = "render",
-            at = @At(value = "INVOKE", target = "Lio/wispforest/accessories/api/client/AccessoryRenderer;render(Lnet/minecraft/world/item/ItemStack;Lio/wispforest/accessories/api/slot/SlotReference;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/model/EntityModel;Lnet/minecraft/client/renderer/MultiBufferSource;IFFFFFF)V"), require = 1)
+            at = @At(value = "INVOKE", target = "Lio/wispforest/accessories/api/client/AccessoryRenderer;render(Lnet/minecraft/world/item/ItemStack;Lio/wispforest/accessories/api/slot/SlotReference;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/model/EntityModel;Lnet/minecraft/client/renderer/MultiBufferSource;IFFFFFF)V"), require = 0, expect = 0)
     private static void emfattachments$recordCompletedAccessory(AccessoryRenderer renderer, ItemStack stack,
             SlotReference reference, PoseStack pose, EntityModel<?> model, MultiBufferSource buffers,
             int light, float walk, float amount, float partial, float age, float yaw, float pitch, Operation<Void> original) {

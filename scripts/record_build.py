@@ -1,14 +1,12 @@
 """Record the built production artifact and the actual Gradle JUnit results."""
 import hashlib
 import json
-import re
-from pathlib import Path
 import xml.etree.ElementTree as ET
 from zipfile import ZipFile
 
-ROOT = Path(__file__).resolve().parents[1]
-VERSION = re.search(r"^version = '([^']+)'", (ROOT / 'build.gradle').read_text(), re.MULTILINE).group(1)
-jar = ROOT / 'build/libs' / f'emf-attachments-compat-1.21.1-{VERSION}.jar'
+from build_version import MOD_VERSION as VERSION, ROOT, release_jar
+
+jar = release_jar()
 digest = hashlib.sha256(jar.read_bytes()).hexdigest()
 suites = []
 for path in sorted((ROOT / 'build/test-results/test').glob('TEST-*.xml')):

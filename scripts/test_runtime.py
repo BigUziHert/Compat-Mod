@@ -3,6 +3,7 @@
 No account credentials or existing saves are copied. Jars are copied, never edited.
 """
 import argparse
+from contextlib import contextmanager
 import hashlib
 import json
 import os
@@ -11,13 +12,15 @@ import shutil
 import subprocess
 import tempfile
 import uuid
+if __package__:
+    from .build_version import MOD_VERSION, NEOFORGE_VERSION, ROOT, release_jar
+else:
+    from build_version import MOD_VERSION, NEOFORGE_VERSION, ROOT, release_jar
 
-ROOT = Path(__file__).resolve().parents[1]
-INSTANCE = Path('C:/Users/caleb/curseforge/minecraft/Instances/Modded Minecraft')
-INSTALL = Path('C:/Users/caleb/curseforge/minecraft/Install')
+INSTANCE = Path.home() / 'curseforge/minecraft/Instances/Modded Minecraft'
+INSTALL = Path.home() / 'curseforge/minecraft/Install'
 RUNTIME = ROOT / '.local/client'
-VERSION = 'neoforge-21.1.264'
-MOD_VERSION = '1.2.15-backport.1'
+VERSION = 'neoforge-' + NEOFORGE_VERSION
 
 
 def sync_emf_hand_setting(source, target):
@@ -50,23 +53,111 @@ def sync_emf_hand_setting(source, target):
     return True
 
 
-def prepare(firstperson=False):
-    artifacts = [ROOT / 'build/libs' / f'emf-attachments-compat-1.21.1-{MOD_VERSION}{suffix}.jar'
-                 for suffix in ('', '-test-harness')]
+def one_mod(directory, prefix):
+    candidates = sorted(directory.glob(prefix + '*.jar')) or sorted(directory.glob(prefix + '*.jar.disabled'))
+    if len(candidates) != 1:
+        raise ValueError(f'Expected one {prefix} jar in {directory}, found {candidates}')
+    return candidates[0]
+
+
+def same_contents(left, right):
+    with left.open('rb') as a, right.open('rb') as b:
+        while chunk := a.read(1024 * 1024):
+            if chunk != b.read(len(chunk)):
+                return False
+        return not b.read(1)
+
+
+@contextmanager
+def mod_directory_lock(path):
+    # The OS releases the advisory lock if a preparation process exits.
+    with path.open('a+b') as stream:
+        stream.seek(0)
+        if os.name == 'nt':
+            import msvcrt
+            msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        yield
+
+
+def sync_mods(source, target, artifacts, firstperson=False, firstperson_jar=None):
+    source, target = source.resolve(), target.resolve()
+    target.relative_to((ROOT / '.local').resolve())
+    if not source.is_dir() or source == target or source in target.parents or target in source.parents:
+        raise ValueError(f'Expected separate instance and disposable mods directories: {source}, {target}')
+    replaced = ('emf-attachments-compat-', 'fpm_x_compat-')
+    suffixes = ('.jar', '.jar.disabled')
+    desired = {jar.name: jar for jar in source.iterdir()
+               if jar.is_file() and jar.name.endswith(suffixes)
+               and not jar.name.startswith((*replaced, 'firstperson-'))}
+    if firstperson or firstperson_jar:
+        jar = firstperson_jar or one_mod(source, 'firstperson-')
+        if not jar.name.startswith('firstperson-') or not jar.name.endswith(suffixes):
+            raise ValueError(f'Expected a FirstPerson jar: {jar}')
+        desired[jar.name.removesuffix('.disabled')] = jar
+    else:
+        for jar in source.glob('firstperson-*.jar*'):
+            if jar.is_file() and jar.name.endswith(suffixes):
+                name = jar.name.removesuffix('.disabled') + '.disabled'
+                if name not in desired or jar.name.endswith('.jar'):
+                    desired[name] = jar
+    desired.update((jar.name, jar) for jar in artifacts)
+    for jar in desired.values():
+        if not jar.is_file():
+            raise FileNotFoundError(jar)
+    target.mkdir(parents=True, exist_ok=True)
+    with mod_directory_lock(target.parent / '.mod-sync.lock'):
+        installed = {p.name: p for p in target.iterdir() if p.is_file() and p.name.endswith(suffixes)}
+        changed = {name for name, jar in desired.items() if name not in installed
+                   or installed[name].stat().st_size != jar.stat().st_size or not same_contents(jar, installed[name])}
+        old_names = installed.keys() - desired.keys() | (changed & installed.keys())
+        if not changed and not old_names:
+            return
+        # Stage every copy before removing even one previously usable jar.
+        with tempfile.TemporaryDirectory(dir=target.parent, prefix='mod-sync-') as temporary:
+            staging = Path(temporary)
+            backups = staging / 'previous'
+            backups.mkdir()
+            for name in changed:
+                shutil.copy2(desired[name], staging / name)
+            saved, published = [], []
+            try:
+                for name in sorted(old_names):
+                    if name.startswith(replaced):
+                        retired = ROOT / '.local/runtime-retired-mods' / name
+                        retired.parent.mkdir(parents=True, exist_ok=True)
+                        if not retired.exists():
+                            shutil.copy2(installed[name], retired)
+                    installed[name].replace(backups / name)
+                    saved.append(name)
+                for name in sorted(changed):
+                    (staging / name).replace(target / name)
+                    published.append(name)
+            except OSError:
+                for name in reversed(published):
+                    (target / name).unlink()
+                for name in reversed(saved):
+                    (backups / name).replace(target / name)
+                raise
+
+
+def prepare(firstperson=False, firstperson_jar=None):
+    production = release_jar()
+    artifacts = [production, production.with_name(production.stem + '-test-harness.jar')]
     for artifact in artifacts:
         if not artifact.is_file():
             raise FileNotFoundError(f'Build the current release first: {artifact}')
     RUNTIME.mkdir(parents=True, exist_ok=True)
-    for folder in ('mods', 'config', 'resourcepacks', 'defaultconfigs', 'kubejs', 'shaderpacks', 'vista_ffmpeg_bin'):
+    sync_mods(INSTANCE / 'mods', RUNTIME / 'mods', artifacts, firstperson, firstperson_jar)
+    for folder in ('config', 'resourcepacks', 'defaultconfigs', 'kubejs', 'shaderpacks', 'vista_ffmpeg_bin'):
         source = INSTANCE / folder
         target = RUNTIME / folder
         if source.exists():
             # Preserve the disposable instance's own generated configuration on
             # later runs (some shader metadata is deliberately read-only).
             def copy_missing(src, dst):
-                if folder == 'mods' and (Path(src).name.startswith('fpm_x_compat-')
-                                        or Path(src).name.startswith('emf-attachments-compat-')):
-                    return str(dst)
                 if not Path(dst).exists():
                     shutil.copy2(src, dst)
                 return str(dst)
@@ -75,32 +166,6 @@ def prepare(firstperson=False):
     # copied value indefinitely, invalidating later native-hand comparisons.
     sync_emf_hand_setting(INSTANCE / 'config/entity_model_features.json',
                           RUNTIME / 'config/entity_model_features.json')
-    mods = (RUNTIME / 'mods').resolve()
-    retired = ROOT / '.local/runtime-retired-mods'
-    retired.mkdir(parents=True, exist_ok=True)
-    for pattern in ('fpm_x_compat-*', 'emf-attachments-compat-*'):
-        for jar in mods.glob(pattern):
-            if jar.is_file() and jar.resolve().parent == mods:
-                backup = retired / jar.name
-                if not backup.exists():
-                    shutil.copy2(jar, backup)
-                jar.unlink()
-    for disabled in mods.glob('firstperson-*.jar.disabled'):
-        enabled = disabled.with_suffix('')
-        if firstperson and not enabled.exists():
-            shutil.copy2(disabled, enabled)
-    if not firstperson:
-        for enabled in mods.glob('firstperson-*.jar'):
-            disabled = enabled.with_name(enabled.name + '.disabled')
-            if not disabled.exists():
-                shutil.copy2(enabled, disabled)
-            enabled.unlink()
-    if firstperson and not list(mods.glob('firstperson-*.jar')):
-        raise FileNotFoundError('Verified FirstPerson jar is missing')
-    for jar in artifacts:
-        shutil.copy2(jar, mods / jar.name)
-    if list(mods.glob('fpm_x_compat-*')):
-        raise RuntimeError('The replaced companion must not be installed in the test client')
     options = (INSTANCE / 'options.txt').read_text(encoding='utf-8')
     overrides = dict(fullscreen='false', overrideWidth='1100', overrideHeight='760',
                      renderDistance='4', simulationDistance='5', maxFps='60',
@@ -204,6 +269,7 @@ def launch(baseline=False, auto_sweep=True, extra_jvm=(), java_executable=None):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--firstperson', action='store_true')
+    parser.add_argument('--firstperson-jar', type=Path, help='Enable this FirstPerson jar in the disposable client')
     parser.add_argument('--baseline', action='store_true')
     parser.add_argument('--prepare-only', action='store_true')
     parser.add_argument('--no-auto-sweep', action='store_true',
@@ -217,6 +283,6 @@ if __name__ == '__main__':
         if requested.parts[-2:] != ('.local', 'client'):
             raise ValueError('Alternate runtime must end in .local/client for harness isolation checks')
         RUNTIME = requested
-    prepare(args.firstperson)
+    prepare(args.firstperson, args.firstperson_jar)
     if not args.prepare_only:
         launch(args.baseline, not args.no_auto_sweep)

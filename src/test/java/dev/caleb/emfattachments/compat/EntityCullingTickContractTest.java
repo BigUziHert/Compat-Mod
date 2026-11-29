@@ -3,7 +3,9 @@ package dev.caleb.emfattachments.compat;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.MessageDigest;
 import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.zip.ZipFile;
 import org.junit.jupiter.api.Test;
@@ -15,7 +17,6 @@ import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /** Checks the actual upstream bytecode: compiling alone cannot validate a string injection target. */
 class EntityCullingTickContractTest {
@@ -27,9 +28,10 @@ class EntityCullingTickContractTest {
     }
 
     @Test void previous1113TickCallbackStillHasExactlyOneMatchingRequiredInvocation() throws Exception {
-        Path previous = Path.of(System.getProperty("entityCullingLegacyJar",
-                ".local/client/mods/entityculling-neoforge-1.11.3-mc1.21.1.jar"));
-        assumeTrue(Files.isRegularFile(previous), "Previous Entity Culling jar is an optional local fixture");
+        Path previous = Path.of(System.getProperty("entityCullingLegacyJar"));
+        assertEquals("fa73ac70a3766568203b730a1573b4b54d88fb48dff4a33d8c4a80be9b8d17d5",
+                HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(previous))),
+                "Expected the NeoForge 1.21.1 release of Entity Culling 1.11.3");
         try (ZipFile jar = new ZipFile(previous.toFile())) {
             var entry = jar.getEntry(UPSTREAM + ".class");
             assertNotNull(entry);

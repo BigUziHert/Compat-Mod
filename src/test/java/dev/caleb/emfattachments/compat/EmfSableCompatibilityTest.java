@@ -37,6 +37,7 @@ public class EmfSableCompatibilityTest {
                 assertFalse(fixture.hasSteadyHeight());
                 assertFalse(fixture.enabled());
             }
+            assertTrue(fixture.allowCorrection());
             assertEquals(0, fixture.coreLoads.get(), "Absent/older Core APIs must never be resolved");
             assertEquals(0, fixture.globalReads.get());
             assertEquals(0, fixture.configReads.get());
@@ -72,16 +73,43 @@ public class EmfSableCompatibilityTest {
         }
     }
 
+    @Test void missingSableApiSelectsTheFallbackAndRespectsTheCoreSwitch() throws Exception {
+        var loader = getClass().getClassLoader();
+        assertTrue(EmfSableCompatibility.sableHeightApiAvailable(loader));
+        for (String missing : new String[]{"dev.ryanhcode.sable.sublevel.ClientSubLevel",
+                "dev.ryanhcode.sable.companion.math.Pose3dc",
+                "dev.ryanhcode.sable.mixinterface.entity.entity_sublevel_collision.EntityMovementExtension"}) {
+            var incomplete = new ClassLoader(loader) {
+                @Override protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
+                    if (name.equals(missing)) throw new ClassNotFoundException(missing);
+                    return super.loadClass(name, resolve);
+                }
+            };
+            assertFalse(EmfSableCompatibility.sableHeightApiAvailable(incomplete), missing);
+        }
+        var fixture = new IsolatedHelper("2.4.0", false);
+        assertFalse(fixture.hasSteadyHeight());
+        ConfigBoundary.compatEnabled = ConfigBoundary.steadyHeight = true;
+        assertTrue(fixture.allowCorrection());
+        ConfigBoundary.steadyHeight = false;
+        assertFalse(fixture.allowCorrection());
+    }
+
     private static final class IsolatedHelper extends ClassLoader {
         final AtomicInteger coreLoads = new AtomicInteger();
         final AtomicInteger globalReads = new AtomicInteger();
         final AtomicInteger configReads = new AtomicInteger();
-        final boolean supported;
+        final boolean supported, linked;
         final Method hasSteadyHeight, enabled;
 
         IsolatedHelper(String version) throws Exception {
+            this(version, true);
+        }
+
+        IsolatedHelper(String version, boolean sableApiAvailable) throws Exception {
             super(EmfSableCompatibilityTest.class.getClassLoader());
             supported = EmfSableCompatibility.supportsVersion(version == null ? null : new DefaultArtifactVersion(version));
+            linked = supported && sableApiAvailable;
             ConfigBoundary.globalReads = globalReads;
             ConfigBoundary.configReads = configReads;
             Class<?> helper = loadClass(HELPER);
@@ -90,6 +118,7 @@ public class EmfSableCompatibilityTest {
         }
 
         boolean hasSteadyHeight() throws Exception { return (boolean) hasSteadyHeight.invoke(null); }
+        boolean allowCorrection() throws Exception { return (boolean) loadClass(HELPER).getMethod("allowDeckCorrection").invoke(null); }
         boolean enabled() throws Exception { return (boolean) enabled.invoke(null); }
 
         @Override protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
@@ -117,6 +146,8 @@ public class EmfSableCompatibilityTest {
                             availability.superName = "java/lang/Object";
                             availability.fields.add(new FieldNode(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC | Opcodes.ACC_FINAL,
                                     "SUPPORTED", "Z", null, supported ? 1 : 0));
+                            availability.fields.add(new FieldNode(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC | Opcodes.ACC_FINAL,
+                                    "LINKED", "Z", null, linked ? 1 : 0));
                             ClassWriter writer = new ClassWriter(0);
                             availability.accept(writer);
                             bytes = writer.toByteArray();

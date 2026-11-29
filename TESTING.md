@@ -1,10 +1,48 @@
+# Release 1.2.23
+
+The November 29, 2026 stable release packages the corrected 1.2.15 backport for Minecraft 1.21.1 on NeoForge. The production file is `emf-attachments-compat-1.21.1-1.2.23.jar`, SHA-256 `96b9a918267927a87f2b752f9d5b89cad0f021be1033990a7c3861e0027dabd1`. Both the production mod and the developer test harness report version `1.2.23`.
+
+The gameplay runs below used the corrected candidate named `1.2.15-backport.1`, SHA-256 `41065869a1c0ae60c699dfc96e22e9808d6a58ca01202d80f793e2ead1496614`. An entry-by-entry comparison with the release jar found the same 158 entry names and identical bytes for all 139 class files. Only `META-INF/neoforge.mods.toml` differed, in its version and line endings.
+
+| Candidate gameplay on NeoForge 21.1.267 | Result |
+| --- | --- |
+| Scarf and vanilla invisibility on EMF 3.3.14 | Two clients on a dedicated server passed all 112 checks. The wearer's armor and equipped accessories animated in all 880 invisible frames across both views. |
+| Player ragdolls on Sable: Ragdolls 0.7.5 | Eleven captures verified knockdown, equipment visibility, and restoration of inventory and camera after revival with RagRevival 1.6.1. The 0.7.5 loader also restored player-ragdoll equipment written by 0.7.2. |
+| Fresh Animations on a zombie and a cow | The glass renderer ran 431 times with the earlier build and zero times with the corrected candidate on Ragdolls 0.7.5. Both mobs retained all six visible body parts. [Upstream issue #95](https://github.com/Leo-T22/sable-player-ragdoll/issues/95) |
+| Artifice 1.1.0 flintlock regression | First-person rendering with a Power Glove passed on both 1.1.0 and the pack's 1.2.0. |
+
+The release build reran all 267 JUnit tests with zero failures, errors or skips. The candidate also passed the same suite against the supplied archive dependencies. The detailed historical records below reference evidence files retained in the development workspace.
+
 # 1.2.15-backport.1
+
+## Sable: Ragdolls 0.7.5 and the November 29 review fixes
+
+The corrected production jar has SHA-256 `41065869a1c0ae60c699dfc96e22e9808d6a58ca01202d80f793e2ead1496614`. With the supplied pack on NeoForge 21.1.267, Ragdolls 0.7.5, Ragdoll Reactions 0.7.0 and RagRevival 1.6.1 completed a player knockdown and recovery, including normal and cosmetic equipment visibility and inventory and camera restoration. All 267 unit tests passed on both the developer and archived compile dependencies. The final JVM classes contained all 48 expected mixin/target pairs for the 0.7.5 pack. [Upgrade gameplay](verification/1.2.15-backport.1/ragdolls-0.7.5-upgrade/REPORT.md) · [Review fixes and tests](verification/1.2.15-backport.1/ragdolls-0.7.5-and-review-fixes/REPORT.md)
+
+Fresh Animations reproduced the light-blue glass bug on a zombie and a cow. On 0.7.5 the original build generated an empty physics part for each mob and drew glass 431 times. The corrected build created just the six visible body parts per mob and recorded zero glass draws. The same fix passed on the reporter's 0.8.1 stack. [Issue #95 reproduction and controls](verification/1.2.15-backport.1/issue-95/REPORT.md)
+
+The 0.7.5 dedicated server and two EMF 3.3.14 clients passed 112/112 gameplay checks with the pack's impact-ragdoll settings enabled. The wearer and the observer each recorded 220/220 animated frames with the active scarf and 220/220 with vanilla invisibility. The two armor pieces and equipped accessories followed the animated torso while the player skin stayed hidden. The separate Artifice 1.1.0 flintlock regression test that previously crashed also passed, along with the archived Artifice 1.2.0 control. [Frame measurements](verification/1.2.15-backport.1/ragdolls-0.7.5-and-review-fixes/default-settings/measurements.json) · [Artifice captures](verification/1.2.15-backport.1/ragdolls-0.7.5-and-review-fixes/artifice/1.1.0-gameplay.json)
+
+## Invisible equipment on EMF 3.3.14
+
+The original backport in the supplied client ZIP froze the visible equipment pose while the player walked under either the Artifacts Scarf of Invisibility or vanilla invisibility. The first EMF 3.3.14 correction enabled the existing pose hook. That build had SHA-256 `4281135f9a0e0a443864a3a0fcda1cbaa80670b056774488c0282a29869724ed` and carried the version `1.2.15-backport.1`.
+
+| Source and view | Animated frames with the original jar | Animated frames with the updated jar |
+| --- | ---: | ---: |
+| Scarf, wearer in rear third person | 0/209 | 195/195 |
+| Scarf, second client | 0/197 | 220/220 |
+| Vanilla effect, wearer in rear third person | 0/220 | 220/220 |
+| Vanilla effect, second client | 0/220 | 220/220 |
+
+The chestplate and leggings followed the moving player pose. The measured backpack, Power Glove and equipped scarf torso rotations matched the armor. Both clients recorded zero skin vertices during invisibility and visible skin after recovery. The dedicated server ran the 230 supplied active jars plus a test observer. The two clients used the combined archive files, test instrumentation and NeoForge 21.1.267. Both runs disabled impact ragdolls to keep the test's between-stage teleports from launching the wearer. With the original impact settings and a continuous walk, the patched jar passed all 112 gameplay checks. The scarf animated on 220/220 wearer frames and 174/174 second-client frames, and vanilla invisibility animated on 220/220 frames in each view. All 194 unit tests passed, including a run with the supplied EMF and ETF versions. [Exact-pack test report and frame captures](verification/1.2.15-backport.1/emf-3.3.14/REPORT.md)
+
+## Original backport verification on EMF 3.3.12
 
 The build uses Minecraft 1.21.1 and NeoForge 21.1.264. All 194 JUnit tests passed, including both Entity Culling callback contracts, the 1.12.2 version gate, the invisible-player pose and optional EMF loading.
 
 Compared with the original 1.2.15 JAR, 134 of the 136 existing class files are byte-identical. The only changes to existing classes are in the optional mixin selector and the reduced-tick version check. The one added class is the invisible-player layer pose hook. Its bytecode matches the 1.2.20-dev scarf fix. The only extra mixin registration is client-side.
 
-The production JAR has SHA-256 `7d5afc8b50bcf85904ba36b4f069e3d3ccf29e44489dc861cf4760858aa1ae4f`. Both gameplay checks used disposable Minecraft 1.21.1 packs on NeoForge 21.1.265.
+The original backport JAR has SHA-256 `7d5afc8b50bcf85904ba36b4f069e3d3ccf29e44489dc861cf4760858aa1ae4f`. Both gameplay checks used disposable Minecraft 1.21.1 packs on NeoForge 21.1.265.
 
 | Scenario | Result |
 |---|---|
@@ -363,12 +401,12 @@ The registry contains **327 wearable item IDs, 400 item/slot/index combinations,
 
 | Evidence | Completed scope | Meaning |
 | --- | --- | --- |
-| Controlled wearable matrices | 401 variants Ãƒâ€” 12 poses Ãƒâ€” standard/slim models Ãƒâ€” FirstPerson present/absent | 4,812 unique renders per matrix; no render exceptions, nonfinite geometry, shared pose mutation, or targeted anchor/color failures |
+| Controlled wearable matrices | 401 variants × 12 poses × standard/slim models × FirstPerson present/absent | 4,812 unique renders per matrix; no render exceptions, nonfinite geometry, shared pose mutation, or targeted anchor/color failures |
 | Native eating with each wearable | All 401 cases in both installations, two camera views each | 1,604 screenshots reviewed; actual use progressed, respecting shorter use duration for eating-speed hats |
 | Local body visibility | 2,336 actual render contexts, including 1,168 restored third-person draws | Local-only hiding and restoration; 216 expected hidden cases |
 | Warden helmet | 14 native head-lookup/cache controls | One model bake per renderer; remote, third-person, shadow and extraction geometry preserved |
 | Better Combat ownership | 36 native attack views plus three free-look views | One body and one weapon during 528 owned frames in the neutral sequence; screenshots reviewed |
-| Native arm visibility follow-up | Five armor/glove profiles Ãƒâ€” two actual skins Ãƒâ€” two native arm settings Ãƒâ€” two paired size/pitch/posture conditions | 40 combinations, 480 captures and 80 complete five-sample native swings; numeric checks pass and all 480 images manually reviewed |
+| Native arm visibility follow-up | Five armor/glove profiles × two actual skins × two native arm settings × two paired size/pitch/posture conditions | 40 combinations, 480 captures and 80 complete five-sample native swings; numeric checks pass and all 480 images manually reviewed |
 | Armor abilities | Seven abilities and 14 captures in each installation | Cursium, Bloomstone, Monstrous, Gravitite, Valkyrie and shield-repulsion native action checks |
 
 All native eating images and controlled equipment matrices have been reviewed. Some small, rear-facing or occluded models cannot be fully judged from every frame, and some items intentionally have no distinct model. These are not promoted to visual passes. See [live coverage](verification/expanded/live-wearable-coverage.json), [visual review index](verification/expanded/live-wearables-visual-review-index.json), and [controlled review](verification/expanded/equipment-visual-review.json).
@@ -395,7 +433,7 @@ The first-person combat review found severe camera obstruction by forearms in na
 
 A matched native PlayerAnimator comparison now establishes that visible arms also intersect the camera in the native path. Both arms-off and arms-on runs contain 144 reviewed views, and the latter has six measured camera-inside-arm frames. These are API-disabled FirstPerson/temporarily forced native PlayerAnimator controls with the FirstPerson jar still loaded; they are distinct from physical-absence evidence. The installed bridge also selects vanilla arm geometry for that native path, so differences are not attributed solely to body offset.
 
-The narrower production correction preserves Better CombatÃ¢â‚¬â„¢s cached native arm visibility, which the coordinated FirstPerson body had bypassed. With the userÃ¢â‚¬â„¢s current arms-off setting, [all 144 baseline views](verification/expanded/native-arm-policy-baseline-r24-visual-review.json) are reviewed: 60 active first-person samples have one body and one weapon, no local arm compile entries, and no forced forearm obstruction. F5 restores arms/body and all settings restore. Low chest/collar geometry and edge-of-view native weapon positions remain explicit visual limits. This is a visibility-contract correction, not a claim that enabled-arm windup poses are physically clear. The build has 28 passing unit tests; the final weapon replay and targeted active-capture companions are complete as recorded above.
+The narrower production correction preserves Better Combat’s cached native arm visibility, which the coordinated FirstPerson body had bypassed. With the user’s current arms-off setting, [all 144 baseline views](verification/expanded/native-arm-policy-baseline-r24-visual-review.json) are reviewed: 60 active first-person samples have one body and one weapon, no local arm compile entries, and no forced forearm obstruction. F5 restores arms/body and all settings restore. Low chest/collar geometry and edge-of-view native weapon positions remain explicit visual limits. This is a visibility-contract correction, not a claim that enabled-arm windup poses are physically clear. The build has 28 passing unit tests; the final weapon replay and targeted active-capture companions are complete as recorded above.
 
 The [r27 equipment matrix](verification/expanded/arm-policy-equipment-r27-numeric-review.json) completes 40 combinations and 480 required captures with no numeric geometry, visibility, item-count or sampling-window violations. It covers diamond armor alone and Feral Claws, diamond gloves, Blazing Grips and Skyjade gloves, actual default/slim skins, native arms off/on, and paired normal/level/standing versus half-size/downward/crouching conditions. These paired conditions are not the full Cartesian product. Eighty accepted swings have five strictly increasing native samples within each actual duration. Thirty-two first-sample timing misses were retried as whole native swings and remain recorded; the report does not claim that every attempted capture succeeded. All equipment, settings and authoritative hotbar selection restore. [All 480 images were manually reviewed](verification/expanded/native-arm-policy-equipment-r27-visual-review.json). No new visible detached or duplicate equipment was found; explicitly enabled arms, downward F5 near-clips, offscreen weapons and occluded regions retain their documented limits.
 

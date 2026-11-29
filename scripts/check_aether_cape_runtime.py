@@ -307,7 +307,7 @@ def main():
     parser.add_argument('action', choices=('build-probe', 'prepare', 'launch', 'collect', 'compare'))
     parser.add_argument('--label', default='cape-candidate-r1')
     parser.add_argument('--version', default='1.2.14')
-    parser.add_argument('--jar', type=Path, default=ROOT / 'build/libs/emf-attachments-compat-1.21.1-1.2.14.jar')
+    parser.add_argument('--jar', type=Path, help='Override the jar selected by --version')
     parser.add_argument('--world', type=Path, default=ROOT / '.local/without-firstperson/.local/client/saves/AttachmentTest')
     parser.add_argument('--control', action='store_true')
     parser.add_argument('--probe-from', help='Reuse an earlier fresh runtime probe byte for byte')
@@ -315,6 +315,7 @@ def main():
     parser.add_argument('--control-label', default='cape-control-r1')
     parser.add_argument('--emf', action=argparse.BooleanOptionalAction, default=True)
     args = parser.parse_args()
+    args.jar = args.jar or test_runtime.release_jar(args.version)
     if not args.label or any(c not in 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_' for c in args.label):
         raise ValueError('Invalid evidence label')
     args.firstperson = None

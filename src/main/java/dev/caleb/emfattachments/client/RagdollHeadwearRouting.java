@@ -1,5 +1,6 @@
 package dev.caleb.emfattachments.client;
 
+import dev.caleb.emfattachments.mixin.RagdollCosmeticAccess;
 import dev.leo.sableplayerragdoll.block.entity.RagdollPartBlockEntity;
 import dev.leo.sableplayerragdoll.block.entity.RagdollPartBlockEntity.BodyPart;
 import io.wispforest.accessories.api.AccessoriesCapability;
@@ -32,7 +33,7 @@ public final class RagdollHeadwearRouting {
 
     public static ItemStack storedAccessory(RagdollPartBlockEntity stored, String slot, int index) {
         return selected(stored.getAccessoriesItems().getOrDefault(slot, List.of()),
-                stored.getAccessoriesCosmeticItems().getOrDefault(slot, List.of()), index);
+                ((RagdollCosmeticAccess) (Object) stored).emfattachments$accessoryCosmetics().getOrDefault(slot, List.of()), index);
     }
 
     public static ItemStack liveAccessory(LivingEntity entity, String slot, int index) {
@@ -45,7 +46,7 @@ public final class RagdollHeadwearRouting {
 
     public static boolean storedCurioHasHeadModel(RagdollPartBlockEntity stored, String slot) {
         List<ItemStack> actual = stored.getCurioItems().getOrDefault(slot, List.of());
-        List<ItemStack> cosmetics = stored.getCurioCosmeticItems().getOrDefault(slot, List.of());
+        List<ItemStack> cosmetics = ((RagdollCosmeticAccess) (Object) stored).emfattachments$curioCosmetics().getOrDefault(slot, List.of());
         for (int i = 0; i < Math.max(actual.size(), cosmetics.size()); i++) {
             if (isHeadModel(selected(actual, cosmetics, i))) return true;
         }

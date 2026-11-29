@@ -23,7 +23,6 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.HumanoidArm;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 
 /** Calls installed Sable helpers and actual Artifacts models with both claws present. */
@@ -42,7 +41,8 @@ public final class RagdollClawProbe {
             activeModel = RagdollPartBlockEntityRenderer.class.getDeclaredField("activeModel"); activeModel.setAccessible(true);
             activePart = RagdollPartBlockEntityRenderer.class.getDeclaredField("activeBodyPart"); activePart.setAccessible(true);
             priorModel = activeModel.get(null); priorPart = activePart.get(null);
-            Method accessories = helper("AccessoriesRenderHelper"), curios = helper("CuriosRenderHelper");
+            Method accessories = RagdollProbeHelpers.helper("AccessoriesRenderHelper", true);
+            Method curios = RagdollProbeHelpers.helper("CuriosRenderHelper", true);
             ItemStack blue = item("artifacts:digging_claws"), green = item("artifacts:feral_claws");
             for (boolean slim : new boolean[]{false,true}) {
                 ArmsModel nativeClaws = ArmsModel.createClawsModel(slim);
@@ -66,12 +66,15 @@ public final class RagdollClawProbe {
                         model.setAllVisible(false);
                         (physical==HumanoidArm.RIGHT?model.rightArm:model.leftArm).visible=true;
                         activePart.set(null,part);
+                        var snapshot = RagdollProbeHelpers.snapshot(entity, part, "hand", "hands", List.of(blue, green),
+                                List.of(), List.of(true, true));
                         for (boolean withAccessories : new boolean[]{false,true}) {
                             Counts counts = new Counts();
                             var before = Arrays.asList(model.rightArm.y,model.leftArm.y);
                             try (var ledger = RagdollAccessoryDrawScope.open()) {
-                                if(withAccessories) accessories.invoke(null,part,Map.of("hand",List.of(blue,green)),entity,parent,new PoseStack(),counts,15728880,.5f);
-                                curios.invoke(null,part,Map.of("hands",List.of(blue,green)),entity,parent,new PoseStack(),counts,15728880,.5f);
+                                if (withAccessories) accessories.invoke(null, part, snapshot.accessories(), entity, parent,
+                                        new PoseStack(), counts, 15728880, .5f);
+                                curios.invoke(null, part, snapshot.curios(), entity, parent, new PoseStack(), counts, 15728880, .5f);
                             }
                             String expected = physical==mainArm?"digging_claws":"feral_claws";
                             String opposite = physical==mainArm?"feral_claws":"digging_claws";
@@ -101,10 +104,6 @@ public final class RagdollClawProbe {
             catch(Throwable failure){report.put("status","FAIL");report.put("restoreError",failure.toString());}
         }
         return report;
-    }
-    private static Method helper(String name) throws Exception {
-        Method method=Class.forName("dev.leo.sableplayerragdoll.neoforge.client."+name).getDeclaredMethod("renderFromStored",BodyPart.class,Map.class,LivingEntity.class,RenderLayerParent.class,PoseStack.class,MultiBufferSource.class,int.class,float.class);
-        method.setAccessible(true);return method;
     }
     private static ItemStack item(String id){ItemStack s=BuiltInRegistries.ITEM.get(ResourceLocation.parse(id)).getDefaultInstance();require(!s.isEmpty(),"Missing "+id);return s;}
     private static int vertices(ArmsModel model,HumanoidArm arm){Counter c=new Counter(null,null);model.renderArm(arm,new PoseStack(),c,15728880,0,-1);return c.vertices;}

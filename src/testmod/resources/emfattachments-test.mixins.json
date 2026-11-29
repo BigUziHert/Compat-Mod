@@ -12,6 +12,7 @@
     "OverlapArtificePoseControlMixin",
     "ArtificeHandProbeMixin",
     "ArtificeEmfProbeMixin",
+    "ArtificeRagdollSnapshotAccess",
     "ArtificeRagdollAccessoriesProbeMixin",
     "ArtificeRagdollCuriosProbeMixin",
     "ArtificeWearableProbeMixin",

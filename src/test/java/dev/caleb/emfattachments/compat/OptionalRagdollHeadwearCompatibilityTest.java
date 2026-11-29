@@ -8,7 +8,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class OptionalRagdollHeadwearCompatibilityTest {
     private static final Set<String> REQUIRED = Set.of("sable_player_ragdoll", "accessories", "curios", "accessories_compat_layer");
-    private static final Set<String> MIXINS = Set.of("RagdollHeadwearRoutingMixin", "RagdollCuriosHeadwearRoutingMixin");
+    private static final Set<String> MIXINS = Set.of("RagdollCosmeticAccess", "RagdollHeadwearRoutingMixin", "RagdollCuriosHeadwearRoutingMixin");
 
     private static boolean enabled(String mixin, Set<String> installed, String version) {
         var plugin = new OptionalMixinPlugin(installed::contains, (mod, minimum) -> {

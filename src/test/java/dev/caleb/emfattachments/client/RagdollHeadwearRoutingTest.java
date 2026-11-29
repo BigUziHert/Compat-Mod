@@ -9,6 +9,7 @@ import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassVisitor;
 import org.objectweb.asm.MethodVisitor;
 import org.objectweb.asm.Opcodes;
+import org.objectweb.asm.Type;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -58,9 +59,10 @@ class RagdollHeadwearRoutingTest {
                 AccessoryVisibilityPolicy.isHeadModel(item), BodyPart.TORSO, true)).count());
     }
 
-    @Test void installedStoredPathsStillCheckNativeHiddenFlagsAfterTheirSlotFilter() throws Exception {
+    @Test void installedStoredPathsUseTheirNativeSnapshotAndVisibilityContracts() throws Exception {
         for (String helper : List.of("AccessoriesRenderHelper", "CuriosRenderHelper")) {
             List<String> operations = new ArrayList<>();
+            List<String> snapshotTypes = new ArrayList<>();
             String resource = "dev/leo/sableplayerragdoll/neoforge/client/" + helper + ".class";
             try (InputStream bytes = getClass().getClassLoader().getResourceAsStream(resource)) {
                 assertNotNull(bytes);
@@ -68,6 +70,7 @@ class RagdollHeadwearRoutingTest {
                     @Override public MethodVisitor visitMethod(int access, String name, String descriptor,
                             String signature, String[] exceptions) {
                         if (!name.equals("renderFromStored")) return null;
+                        snapshotTypes.add(Type.getArgumentTypes(descriptor)[1].getInternalName());
                         return new MethodVisitor(Opcodes.ASM9) {
                             @Override public void visitMethodInsn(int opcode, String owner, String name,
                                     String descriptor, boolean isInterface) { operations.add(name); }
@@ -77,9 +80,15 @@ class RagdollHeadwearRoutingTest {
             }
             String filter = helper.startsWith("Accessories") ? "slotIndexBelongsToPart" : "slotBelongsToPart";
             assertTrue(operations.indexOf(filter) >= 0);
-            assertTrue(operations.indexOf("storedShouldRender") > operations.indexOf(filter),
-                    "New routing must still pass through the installed per-slot hidden flag");
-            assertTrue(operations.contains("storedEffectiveStack"), "Native cosmetic selection remains in place");
+            if (snapshotTypes.equals(List.of("java/util/Map"))) {
+                assertFalse(operations.contains("storedShouldRender"), "The legacy map has no per-slot flags");
+                assertFalse(operations.contains("storedEffectiveStack"), "The legacy map already contains its selected item");
+            } else {
+                assertEquals(List.of("dev/leo/sableplayerragdoll/block/entity/RagdollPartBlockEntity"), snapshotTypes);
+                assertTrue(operations.indexOf("storedShouldRender") > operations.indexOf(filter),
+                        "New routing must still pass through the installed per-slot hidden flag");
+                assertTrue(operations.contains("storedEffectiveStack"), "Native cosmetic selection remains in place");
+            }
         }
     }
 }

@@ -116,8 +116,10 @@ class OptionalEmfCompatibilityTest {
                     String targetName = target instanceof Type type ? type.getClassName() : (String) target;
                     // The Fresh hooks are available with either height source; the runtime
                     // helper selects legacy deck motion or upstream precision protection.
-                    var versions = installed.test(EMF) ? Map.of(EMF, new DefaultArtifactVersion("3.3.12"))
-                            : Map.<String, DefaultArtifactVersion>of();
+                    var versions = new HashMap<String, DefaultArtifactVersion>();
+                    if (installed.test(EMF)) versions.put(EMF, new DefaultArtifactVersion("3.3.12"));
+                    if (installed.test("sable_player_ragdoll"))
+                        versions.put("sable_player_ragdoll", new DefaultArtifactVersion("0.7.5"));
                     return discovery.selector(installed, (mod, minimum) -> !mod.equals("emf_compat_core")
                             || new DefaultArtifactVersion("2.3.2").compareTo(new DefaultArtifactVersion(minimum)) >= 0, versions)
                             .shouldApplyMixin(targetName, mixin.replace('/', '.'));

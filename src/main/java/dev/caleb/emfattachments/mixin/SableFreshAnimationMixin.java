@@ -37,7 +37,7 @@ public abstract class SableFreshAnimationMixin implements SableFreshAnimationSta
         SubLevel support = player.isPassenger() ? null : Sable.HELPER.getTrackingSubLevel(player);
         boolean upstreamHeight = EmfSableCompatibility.hasSteadyHeight();
         boolean active = support != null && !support.isRemoved()
-                && (!upstreamHeight || EmfSableCompatibility.steadyHeightEnabled());
+                && EmfSableCompatibility.allowDeckCorrection();
         SableFreshAnimationState state = access.emfattachments$getSableFreshAnimationState(active);
         if (state == null) return;
         if (!active) {

@@ -1,12 +1,25 @@
 package dev.caleb.emfattachments.compat;
 
 import java.util.Set;
+import org.apache.maven.artifact.versioning.DefaultArtifactVersion;
 import org.junit.jupiter.api.Test;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class OptionalArtificeCompatibilityTest {
+    @Test void gunHandAccessoriesRequireTheFirstPersonArmsModel() {
+        for (String version : Set.of("1.21.1-1.1.0", "1.21.1-1.1.1", "1.21.1-1.2.0")) {
+            var plugin = new OptionalMixinPlugin(Set.of("irons_artifice", "accessories")::contains,
+                    (mod, minimum) -> mod.equals("irons_artifice") && new DefaultArtifactVersion(version)
+                            .compareTo(new DefaultArtifactVersion(minimum)) >= 0);
+            assertEquals(!version.equals("1.21.1-1.1.0"),
+                    plugin.shouldApplyMixin("unused", "dev.caleb.emfattachments.mixin.ArtificeFirstPersonAccessoriesMixin"),
+                    version);
+        }
+    }
+
     private static boolean enabled(String mixin, String... installed) {
         Set<String> mods = Set.of(installed);
         return new OptionalMixinPlugin(mods::contains).shouldApplyMixin("unused",

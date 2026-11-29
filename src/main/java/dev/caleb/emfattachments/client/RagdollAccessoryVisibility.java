@@ -11,7 +11,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import top.theillusivec4.curios.api.SlotContext;
 
-/** Stored Sable stacks omit the eye toggle; consult the actual online owner's slot. */
+/** Honor the online owner's current eye toggle after Sable applies its stored render options. */
 public final class RagdollAccessoryVisibility {
     private static final Set<BodyPart> BOTH_ARMS = Set.of(BodyPart.LEFT_ARM, BodyPart.RIGHT_ARM);
     private RagdollAccessoryVisibility() {}
@@ -31,8 +31,8 @@ public final class RagdollAccessoryVisibility {
     }
 
     public static Boolean renderOption(SlotReference reference) {
-        // An owner-absent doll has no persisted visibility information. Never
-        // borrow the local camera player's settings or invent hidden defaults.
+        // Without an owner slot, leave Sable's native decision in place.
+        // Ragdolls 0.7.5+ already applies the stored per-slot visibility here.
         if (reference == null || !(reference.entity() instanceof Player) || reference.slot() < 0) return null;
         var capability = reference.capability();
         if (capability == null) return null;
