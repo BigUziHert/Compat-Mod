@@ -2,6 +2,8 @@
 
 A compatibility mod for Minecraft 1.21.1 on NeoForge. Most integrations affect client rendering. The optional Cataclysm grapple correction runs with the server's native motion handling.
 
+The **1.2.25 development build** keeps WATUT's floating screens and typing indicators attached to players on moving Aeronautics ships, including when a sleeping player loses deck contact. Simple Voice Chat's speaker icon follows the player's name tag through turns and banking. Each correction requires Sable and its respective UI mod.
+
 **1.2.23** is the stable release of the corrected 1.2.15 backport. It retains the 1.2.15 movement, elevator and camera behavior. Hidden remote players can use reduced ticks with Sable 2.0.6 and Entity Culling 1.12.2. With EMF 3.3.12 or 3.3.14 and Fresh Player, armor and accessories keep animating while the Scarf of Invisibility or vanilla invisibility hides the wearer. [Download 1.2.23](https://github.com/BigUziHert/Compat-Mod/releases/tag/1.2.23) · [Release verification](TESTING.md#release-1223)
 
 With Fresh Animations and Sable: Ragdolls 0.7.2, 0.7.5 or 0.8.1, new mob ragdolls no longer acquire a light-blue glass block from an empty EMF animation part. To upgrade the tested pack, install Ragdolls 0.7.5 on the server and all clients, and replace EMF Attachments Compat on each client. The pack's Sable 2.0.6, Ragdoll Reactions 0.7.0 and RagRevival 1.6.1 worked together in the knockdown and recovery checks.

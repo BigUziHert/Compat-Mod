@@ -19,13 +19,16 @@ public final class SableSleepingPose {
         }
 
         @Override public boolean hasLiveClientBed(Entity entity) {
-            var player = (Player) entity;
-            var bedPosition = player.getSleepingPos();
-            if (bedPosition.isEmpty()) return false;
-            var subLevel = Sable.HELPER.getContaining(player.level(), bedPosition.get());
-            return subLevel instanceof ClientSubLevel && !subLevel.isRemoved();
+            return hasLiveShipBed((Player) entity);
         }
     };
+
+    static boolean hasLiveShipBed(Player player) {
+        var bedPosition = player.getSleepingPos();
+        if (bedPosition.isEmpty()) return false;
+        var subLevel = Sable.HELPER.getContaining(player.level(), bedPosition.get());
+        return subLevel instanceof ClientSubLevel && !subLevel.isRemoved();
+    }
 
     public static boolean keepsGeneralRotation(boolean original, Entity entity) {
         return resolve(original, entity, SABLE);

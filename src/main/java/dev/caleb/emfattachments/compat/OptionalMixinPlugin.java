@@ -97,6 +97,13 @@ public final class OptionalMixinPlugin implements IMixinConfigPlugin {
             return modPresent("sable") && modPresent("entityculling")
                     && SableReducedTickLinker.supported(OptionalMixinPlugin::discoveredVersionIs);
         }
+        if (mixinClassName.endsWith(".WatutStatusOwnerMixin") || mixinClassName.endsWith(".WatutStatusParticleMixin")
+                || mixinClassName.endsWith(".WatutStatusRenderMixin")) {
+            return modPresent("watut") && modPresent("sable");
+        }
+        if (mixinClassName.endsWith(".VoiceChatNameTagMixin")) {
+            return modPresent("voicechat") && modPresent("sable");
+        }
         if (mixinClassName.endsWith(".SableSleepingRotationMixin")
                 || mixinClassName.endsWith(".SableSleepingNameTagMixin")) {
             return modPresent("sable");

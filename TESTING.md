@@ -1,3 +1,37 @@
+# 1.2.25 development build
+
+## WATUT on ship beds
+
+A Minecraft 1.21.1 client slept in real beds on an integrated NeoForge 21.1.267 server. The test opened Minecraft's bed chat, typed into it and measured WATUT 1.2.7's emitted quad against the rendered player, using WATUT's own offset for that tick. It covered north-, east-, south- and west-facing ship beds, a ground bed, manual wake and automatic wake at dawn.
+
+With Sable 2.0.6, a player can remain asleep in a ship bed while the client has no current deck contact. Minecraft then interpolates the player's world position each frame. In the rotating and translating test, the 1.2.24 indicator jumped up to 11.74 blocks relative to the player. Across 2,609 samples on 1.2.25, the largest position error was under 0.000005 blocks. Both wake paths cleared the indicator.
+
+A second run drove the ship with Sable's linear and angular velocities. It included rapid banking, entry into an already moving bed and automatic wake at dawn. The largest WATUT error relative to the rendered sleeper fell from 5.176 blocks on 1.2.24 to under 0.000001 blocks across 1,827 samples on 1.2.25. The focused-chat and typing indicators kept their native orientation.
+
+The sleeping player itself could drift away from the mattress during sharp turns. A control with the compatibility mod removed also reproduced the drift and an early wake. One 1.2.25 run woke early and the repeat completed all seven cases. During steady, straight flight at 12 blocks per second the sleeper maintained the same vertical offset from the bed as on the ground. These tests used real Sable ship physics in a disposable world with controlled motion.
+
+A separate observer test used a remote sleeping player and controlled movement packets. Across 900 ship-bed samples per build the largest typing-indicator error fell from 3.1081 blocks to under 0.000002 blocks. The standing-deck, seat and ground regression run also passed all 252 WATUT position checks.
+
+## Simple Voice Chat on ship beds
+
+Simple Voice Chat 2.6.27's speaker icon matched the native name tag in all 257 draws on both 1.2.24 and 1.2.25. These included 160 ship-bed draws across four bed directions, changing pitch, yaw and roll, and five frame fractions. The other draws covered ground beds, waking and riding after waking. The test supplied the speaker state and measured both quads in the native name-tag render event. It did not transmit audio.
+
+All 279 JUnit tests passed. The tested jar was `emf-attachments-compat-1.21.1-1.2.25.jar`, SHA-256 `ed5eb37bacd5b27303ba0bf44a32539e60dc2dd9d0a6d73d4f200d6b1cf57a24`.
+
+# 1.2.24 development build
+
+An isolated Minecraft 1.21.1 client on NeoForge 21.1.267 ran the installed WATUT 1.2.7, Sable 2.0.6 and Simple Voice Chat 2.6.27 renderers. The test moved and rotated a Sable sublevel carrying a remote-player clone. It compared the vertices emitted by each UI renderer with the player or name tag drawn in the same frame.
+
+| Shared UI | Largest baseline error | Largest error with 1.2.24 |
+| --- | ---: | ---: |
+| WATUT inventory, typing and miscellaneous screen (map route), standing on deck | 4.6411 blocks | < 0.000001 blocks |
+| Same WATUT screens, riding a seat on the turning ship | 4.5163 blocks | < 0.000002 blocks |
+| Simple Voice Chat speaker icon, mounted and banking | 0.7489 blocks | < 0.000001 blocks |
+
+The WATUT comparison sampled seven fractions of a tick, including both endpoints, for 252 observations per build across deck, seat and ground cases. The speaker check compared all four icon corners with the name-tag plane at four ship poses and four unmounted control poses. The fixture supplied screen and speaking states directly. Opening the actual map and transmitting audio in multiplayer were outside this test.
+
+All 279 JUnit tests passed. The tested production jar was `emf-attachments-compat-1.21.1-1.2.24.jar`, SHA-256 `af766f07f5acf7d48f481e329a8918605f60eecd954b3471ddce4d6a5bcf4469`.
+
 # Release 1.2.23
 
 The November 29, 2026 stable release packages the corrected 1.2.15 backport for Minecraft 1.21.1 on NeoForge. The production file is `emf-attachments-compat-1.21.1-1.2.23.jar`, SHA-256 `96b9a918267927a87f2b752f9d5b89cad0f021be1033990a7c3861e0027dabd1`. Both the production mod and the developer test harness report version `1.2.23`.
