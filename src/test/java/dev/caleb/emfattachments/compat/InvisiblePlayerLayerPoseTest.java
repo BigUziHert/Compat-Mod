@@ -7,6 +7,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Map;
+import java.util.Set;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.world.entity.LivingEntity;
 import org.apache.maven.artifact.versioning.DefaultArtifactVersion;
@@ -90,11 +91,13 @@ class InvisiblePlayerLayerPoseTest {
 
     @Test void onlyClientsWithAnExplicitlySupportedEmfReleaseEnableTheHook() throws Exception {
         var fixture=new MixinDiscoveryFixture();
-        for(String version : new String[]{"","3.3.11","3.3.12","3.3.13","3.3.14-rc1","3.3.14","3.3.15"}) {
+        var supported=Set.of("3.3.12","3.3.14","3.3.16","3.3.17");
+        for(String version : new String[]{"","3.3.11","3.3.12","3.3.13","3.3.14-rc1","3.3.14","3.3.15",
+                "3.3.16-rc1","3.3.16","3.3.17-rc1","3.3.17","3.3.18"}) {
             var versions=version.isEmpty() ? Map.<String,DefaultArtifactVersion>of()
                     : Map.of("entity_model_features",new DefaultArtifactVersion(version));
             var plugin=fixture.selector(versions::containsKey,(mod,min)->false,versions);
-            assertEquals(version.equals("3.3.12") || version.equals("3.3.14"),
+            assertEquals(supported.contains(version),
                     plugin.shouldApplyMixin(RENDERER.replace('/','.'),MIXIN.replace('/','.')), version);
         }
         try(var in=getClass().getResourceAsStream("/emfattachments.mixins.json")) {

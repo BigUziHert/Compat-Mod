@@ -55,6 +55,28 @@ class SableReducedTickNativeContractTest {
         assertTrue(calls(cleanup).contains("isRemoved"));
     }
 
+    @Test void serverPacketAndCarryHooksStillMatchTheNativeOrder() throws Exception {
+        var packet = calls(method("dev/ryanhcode/sable/mixin/entity/entities_stick_sublevels/ServerEntityMixin",
+                "sable$pre"));
+        assertEquals(1, java.util.Collections.frequency(packet, "lastPose"));
+        assertTrue(packet.indexOf("lastPose") < packet.indexOf("transformPositionInverse"));
+        assertTrue(packet.indexOf("transformPositionInverse") < packet.indexOf("sable$setPosField"));
+
+        var carry = method("dev/ryanhcode/sable/mixin/entity/entity_sublevel_collision/LivingEntityMixin",
+                "sable$beforeAnimation");
+        int positionWrite = -1, markerCount = 0;
+        for (int i = 0; i < carry.instructions.size(); i++) {
+            if (!(carry.instructions.get(i) instanceof MethodInsnNode call)) continue;
+            if (call.name.equals("setPos")) positionWrite = i;
+            if (call.owner.equals("org/joml/Vector3d") && call.name.equals("set")
+                    && call.desc.equals("(DDD)Lorg/joml/Vector3d;")) {
+                assertTrue(positionWrite >= 0 && positionWrite < i);
+                markerCount++;
+            }
+        }
+        assertEquals(1, markerCount);
+    }
+
     private static List<String> calls(MethodNode method) {
         List<String> calls = new ArrayList<>();
         for (var instruction : method.instructions) if (instruction instanceof MethodInsnNode call) calls.add(call.name);

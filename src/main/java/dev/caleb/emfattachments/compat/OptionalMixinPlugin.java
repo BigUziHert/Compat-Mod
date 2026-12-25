@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
 
 /** Checks discovered mod metadata without loading optional classes during mixin discovery. */
 public final class OptionalMixinPlugin implements IMixinConfigPlugin {
-    private static final Set<String> INVISIBLE_POSE_EMF_VERSIONS = Set.of("3.3.12", "3.3.14");
+    private static final Set<String> INVISIBLE_POSE_EMF_VERSIONS = Set.of("3.3.12", "3.3.14", "3.3.16", "3.3.17");
     private static final Set<String> EMF_LOCATOR_RAGDOLL_VERSIONS = Set.of("0.7.2", "0.7.5", "0.8.1");
     private final AtomicBoolean loggedUnsupportedPoseVersion = new AtomicBoolean();
     private final Predicate<String> discoveredMods;
@@ -88,6 +88,25 @@ public final class OptionalMixinPlugin implements IMixinConfigPlugin {
         if (mixinClassName.endsWith(".ArtificeSkyjadeFirstPersonPoseMixin")) {
             return modPresent("irons_artifice") && modPresent("accessories")
                     && modPresent("aether") && modPresent("deep_aether");
+        }
+        if (mixinClassName.endsWith(".SableDeckMobPushMixin")
+                || mixinClassName.endsWith(".SableDeckWaypointMixin")
+                || mixinClassName.endsWith(".SableTemptGoalMixin")
+                || mixinClassName.endsWith(".SableTemptRangeMixin")
+                || mixinClassName.endsWith(".SableTemptStartMixin")
+                || mixinClassName.endsWith(".SableTemptLookMixin")
+                || mixinClassName.endsWith(".SablePlayerCarryMixin")
+                || mixinClassName.endsWith(".SableDeckHeadingMixin")) {
+            return modPresent("sable") && discoveredVersionIs("sable", "2.0.7");
+        }
+        if (mixinClassName.endsWith(".SableAlexNavigationMixin")) {
+            return modPresent("sable") && modPresent("alexsmobs")
+                    && discoveredVersionIs("sable", "2.0.7") && discoveredVersionIs("alexsmobs", "2.3.0");
+        }
+        if (mixinClassName.endsWith(".SableDeckEntityPacketMixin")) {
+            return modPresent("sable") && modPresent("responsiveknockback")
+                    && discoveredVersionIs("sable", "2.0.7")
+                    && discoveredVersionIs("responsiveknockback", "1.1");
         }
         if (mixinClassName.endsWith(".SablePlayerEntityCullingMixin")) {
             return modPresent("sable") && modPresent("entityculling");

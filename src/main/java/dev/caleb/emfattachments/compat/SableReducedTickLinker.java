@@ -25,8 +25,12 @@ final class SableReducedTickLinker {
     private SableReducedTickLinker() {}
 
     static boolean supported(BiPredicate<String, String> versionIs) {
+        if (versionIs.test("sable", "2.0.7")) {
+            return versionIs.test("entityculling", "1.12.3");
+        }
         return versionIs.test("sable", "2.0.6") && (versionIs.test("entityculling", "1.12.0")
-                || versionIs.test("entityculling", "1.12.1") || versionIs.test("entityculling", "1.12.2"));
+                || versionIs.test("entityculling", "1.12.1") || versionIs.test("entityculling", "1.12.2")
+                || versionIs.test("entityculling", "1.12.3"));
     }
 
     static boolean link(ClassNode entity) {

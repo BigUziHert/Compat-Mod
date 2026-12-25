@@ -2,6 +2,56 @@
 
 Version 1.2.23 continues the FPM x Compat replacement introduced in 1.1.0 for Minecraft 1.21.1 on NeoForge. EMF, ETF and FirstPerson are optional. EMF-specific fixes require a supported EMF release and its compatible ETF dependency. Other EMF bridge mods can have their own requirements. The installer removes the replaced FPM x Compat companion.
 
+## Development build 1.2.31
+
+Sable 2.0.7 carries a player at the start of the player's tick. A cow chooses its route before Sable carries it. At high speed, this timing difference can make a nearby player appear several blocks away. The server now calculates the follow distance, route and gaze in the same deck coordinates. On a fresh route the cow skips the first point if it already occupies that block and has another point ahead.
+
+This applies to grounded mobs using ground navigation and Minecraft's food-following goal with its scare check disabled, such as cows following wheat. Both the mob and the player must be on the same deck. The change preserves the food check, range, walking speed, stopping distance and cooldown. It does not affect ordinary land routes, riders, combat targeting or the separate scare behavior of skittish mobs.
+
+Singleplayer runs this correction on its integrated server. A multiplayer server needs the update for wheat following. [Wheat-following tests](TESTING.md#1231-development-build)
+
+## Development build 1.2.30
+
+With Sable 2.0.7, the server adds each tick's horizontal ship turn to the current facing, body and head angles of grounded mobs and ordinary armor stands. AI then controls movement and gaze as usual. Pitch, walking speed and goals stay under the entity's control. Players, passengers, vehicles, sleeping or airborne entities, markers and gravity-free armor stands are excluded. Ships can still lose a mob that walks off an open edge.
+
+For a ground path on the mob's own deck, the server checks each waypoint in deck coordinates. It steers toward the waypoint using the pose under the mob's feet before Sable carries it. This keeps ship travel from being mistaken for distance the mob needs to walk. On those paths the mob follows individual nodes and skips vanilla's world-space corner shortcut.
+
+With Alex's Mobs 2.3.0 and Sable 2.0.7, a stroll can supply a destination in the ship's stored block coordinates. Alex's Mobs normally allocates a chunk cache covering the entire distance from the mob to that destination. For a target on the same ship, the mod uses Sable's ground pathfinding to plan the walk and follow the moving waypoints. It discards stale ship targets after deck contact ends. Ordinary world destinations retain Alex's Mobs navigation.
+
+In multiplayer, update the server for movement and pathfinding and the clients for the earlier visibility fixes. Singleplayer includes both sides. [Turn and walking tests](TESTING.md#1230-development-build)
+
+## Development build 1.2.29
+
+Both corrections run during server simulation. Singleplayer uses the integrated server. On a multiplayer server a client-only upgrade cannot correct outgoing server positions or server mob pushes.
+
+| Server mods | Correction |
+| --- | --- |
+| Sable 2.0.7 and Responsive Knockback 1.1 | Responsive Knockback moves entity tracking to the end of the tick. Sable now uses the current deck pose when encoding positions of unmounted non-player living entities on a live deck. Without this version pair Sable keeps its original packet behavior. |
+| Sable 2.0.7 | If Sable just carried one mob and its neighbor last moved with the same deck one tick earlier, skip the push only when their boxes are separate at both deck positions. Player, riding, vehicle and ordinary ground interactions keep the original behavior. |
+
+The 1.2.28 client-side tick correction remains active. The new hooks do not change the packet format or require either elephant mod. [Position tests](TESTING.md#1229-development-build)
+
+## Development build 1.2.28
+
+Tested with Sable 2.0.7 and Entity Culling 1.12.3. Entity Culling's reduced client tick skips the end of `Entity.tick`, where Sable converts a deck position into a world position. On a fast ship a hidden mob can be left far outside the camera view.
+
+Non-player living entities, including armor stands, now get a full client tick while Sable tracks a live deck or has a pending position on one. This uses the existing client tick hook and requires neither elephant mod. Player tick optimizations, render culling and actual invisibility are unchanged. Detached mobs return to normal tick culling.
+
+The correction cannot keep a mob aboard if the server stops ticking its chunk or loses contact with the deck. [High-speed test results](TESTING.md#1228-development-build)
+
+## Development build 1.2.27
+
+| Integration | Versions newly covered | Behavior |
+| --- | --- | --- |
+| Invisible player equipment | EMF 3.3.17 with ETF 7.2.11 | Fresh Player can animate armor and accessories when the player's body is hidden. |
+| Hidden remote players on ships | Sable 2.0.7 with Entity Culling 1.12.3 | Reduced ticks run Sable's native attachment callbacks. Other Entity Culling versions on 2.0.7 retain full ticks. |
+
+Previously supported versions retain their existing behavior. [Verification](TESTING.md#1227-development-build)
+
+## Development build 1.2.26
+
+The invisible-player equipment correction also supports EMF 3.3.16. Sable 2.0.6 also uses the reduced-tick integration with Entity Culling 1.12.3. [Dependency update verification](TESTING.md#1226-development-build)
+
 ## Release 1.2.23
 
 The 1.2.23 release uses the corrected 1.2.15 backport. For the tested pack on NeoForge 21.1.267, Sable: Ragdolls 0.7.5 works with Sable 2.0.6, Ragdoll Reactions 0.7.0 and RagRevival 1.6.1. Install Ragdolls on the server and clients. The mob-model correction runs on the client that supplies the model for a new ragdoll. An existing ragdoll can retain parts already saved in the world. [Release verification](TESTING.md#release-1223)
@@ -70,7 +120,7 @@ Reviewed the [CurseForge comments](https://www.curseforge.com/minecraft/mc-mods/
 | Aether gloves are absent from Better Combat's native first-person attack arms | Supplement the filtered Accessories layer with only the exact native Aether glove renderer. Use the native scaled body pose and mirrored arm visibility; retain hidden slots, cosmetics and cloak rules. Applies with FirstPerson absent. |
 | Diamond gloves detach while shrunk, also in third person, with an unidentified Simply Swords weapon | The user confirmed on October 27 that the 1.2.6 glove change resolved this symptom in their gameplay. The isolated ordinary-ground tests did not reproduce this separate detachment; distinguish the user-confirmed result from the directly reproduced native attack omission. |
 | Fresh Player repeatedly bends while standing or walking on a moving Sable deck | Use the local deck correction with absent or older Core, or when Core 2.4.0 cannot link its Sable height API. With a working upstream correction, guard only the single-float height step that can look like a landing. Both paths run when EMF evaluates Fresh Player and respect Core's height setting when available. |
-| Players on Sable sub-levels can become stuck behind Entity Culling's tick suppression; the old broad exemption also rendered hidden players | On verified Sable 2.0.6 with Entity Culling 1.12.0 through 1.12.2, keep reduced ticks for stable remote attachments and restore only Sable's missing native maintenance before interpolation. Pending, stale and detaching attachments receive full ticks for recovery; other dependency versions retain historical live-support protection with the removed-support limitation recorded above. Native render culling, server tracking, packet delivery, actual invisibility and ordinary world-player culling remain unchanged. |
+| Players on Sable sub-levels can become stuck behind Entity Culling's tick suppression; the old broad exemption also rendered hidden players | On verified Sable 2.0.6 with Entity Culling 1.12.0 through 1.12.3, stable remote attachments use reduced ticks with Sable maintenance before interpolation. Pending, stale and detaching attachments use full ticks for recovery. Other dependency versions use the live-support fallback described in the historical audits. |
 | Onion Ring and other Artifacts hand accessories stay still while native EMF hands animate | Snapshot the same-frame animated arm supplied by Accessories, apply it after Artifacts resets its glove model, and restore the glove pose afterward. Covers all ten Artifacts glove/ring items, including their native glow draw. Works with FirstPerson absent and respects EMF's hand-animation option. |
 | Avoidable temporary allocations in inactive FirstPerson arm masking | Reuse inactive scopes and immutable native visibility combinations; allocate identity maps only for actual masks. This is an allocation reduction, not a demonstrated fix for the reported multiplayer stutter with FirstPerson absent. |
 | Whoopee Cushion in Face renders on both head and torso while downed | Route bridged head slots using the installed Accessories classifier, so the existing per-part duplicate suppression catches both API paths. Preserve native hand and feet routing. |

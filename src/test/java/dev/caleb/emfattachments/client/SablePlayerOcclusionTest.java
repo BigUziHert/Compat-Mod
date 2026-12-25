@@ -12,10 +12,38 @@ class SablePlayerOcclusionTest {
         assertTrue(lookup.calls.isEmpty());
     }
 
-    @Test void mobsAndServerEntitiesKeepNativePolicyWithoutAttachmentLookups() {
+    @Test void nonLivingAndServerEntitiesKeepNativePolicyWithoutAttachmentLookups() {
         var lookup = new Lookup(false, true, true, true);
-        assertFalse(SablePlayerOcclusion.resolve(false, "not a client player", lookup));
-        assertEquals(List.of("clientPlayer"), lookup.calls);
+        assertFalse(SablePlayerOcclusion.resolve(false, "not a client living entity", lookup));
+        assertEquals(List.of("clientLiving"), lookup.calls);
+    }
+
+    @Test void deckMobGetsFullTicksFromBoardingPacketThroughDetachment() {
+        var lookup = new Lookup(true, false, false, false);
+        lookup.player = false;
+        assertFalse(SablePlayerOcclusion.resolve(false, "on land", lookup));
+        assertEquals(List.of("clientLiving", "tracking", "pendingPlot"), lookup.calls);
+        lookup.pending = new Support();
+        assertTrue(SablePlayerOcclusion.resolve(false, "first ship packet", lookup));
+        lookup.tracking = lookup.pending;
+        lookup.pending = null;
+        lookup.calls.clear();
+        assertTrue(SablePlayerOcclusion.resolve(false, "tracking until native cleanup", lookup));
+        assertEquals(List.of("clientLiving", "tracking"), lookup.calls);
+        lookup.tracking = null;
+        assertFalse(SablePlayerOcclusion.resolve(false, "detached", lookup));
+    }
+
+    @Test void mobsIgnorePlayerFallbacksAndRemovedSupports() {
+        var lookup = new Lookup(true, true, true, true);
+        lookup.player = false;
+        lookup.vehicle = new Support();
+        lookup.tracking.removed = true;
+        lookup.pending.removed = true;
+        assertFalse(SablePlayerOcclusion.resolve(false, "unloaded", lookup));
+        assertEquals(List.of("clientLiving", "tracking", "pendingPlot"), lookup.calls);
+        lookup.pending = new Support();
+        assertTrue(SablePlayerOcclusion.resolve(false, "different ship", lookup));
     }
 
     @Test void ordinaryPlayersKeepTickCullingAndDetachedPlayersResumeItImmediately() {
@@ -30,13 +58,13 @@ class SablePlayerOcclusionTest {
     @Test void trackedPlayersNeedNoFurtherSubLevelSearch() {
         var lookup = new Lookup(true, true, false, false);
         assertTrue(SablePlayerOcclusion.resolve(false, "tracked or mounted", lookup));
-        assertEquals(List.of("clientPlayer", "tracking"), lookup.calls);
+        assertEquals(List.of("clientLiving", "tracking"), lookup.calls);
     }
 
     @Test void pendingRemotePacketCanRecoverBeforeFirstTrackingTick() {
         var lookup = new Lookup(true, false, true, false);
         assertTrue(SablePlayerOcclusion.resolve(false, "remote player pending plot tick", lookup));
-        assertEquals(List.of("clientPlayer", "tracking", "vehicle", "pendingPlot"), lookup.calls);
+        assertEquals(List.of("clientLiving", "tracking", "vehicle", "pendingPlot"), lookup.calls);
         lookup.pending = null;
         assertFalse(SablePlayerOcclusion.resolve(false, "plot unloaded or remote dismounted", lookup));
     }
@@ -53,7 +81,7 @@ class SablePlayerOcclusionTest {
         lookup.tracking.removed = true;
         lookup.vehicle = new Support();
         assertTrue(SablePlayerOcclusion.resolve(false, "stale tracked deck but live seat", lookup));
-        assertEquals(List.of("clientPlayer", "tracking", "vehicle"), lookup.calls);
+        assertEquals(List.of("clientLiving", "tracking", "vehicle"), lookup.calls);
         lookup.vehicle.removed = true;
         assertFalse(SablePlayerOcclusion.resolve(false, "both decks removed", lookup));
     }
@@ -77,16 +105,18 @@ class SablePlayerOcclusionTest {
     }
 
     private static final class Lookup implements SablePlayerOcclusion.Attachments<String, Support> {
-        final boolean player;
+        final boolean clientLiving;
+        boolean player = true;
         Support tracking, vehicle, pending, contained;
         final List<String> calls = new ArrayList<>();
-        Lookup(boolean player, boolean tracking, boolean pending, boolean contained) {
-            this.player = player;
+        Lookup(boolean clientLiving, boolean tracking, boolean pending, boolean contained) {
+            this.clientLiving = clientLiving;
             this.tracking = tracking ? new Support() : null;
             this.pending = pending ? new Support() : null;
             this.contained = contained ? new Support() : null;
         }
-        @Override public boolean isClientPlayer(String entity) { calls.add("clientPlayer"); return player; }
+        @Override public boolean isClientLiving(String entity) { calls.add("clientLiving"); return clientLiving; }
+        @Override public boolean isPlayer(String entity) { return player; }
         @Override public Support tracking(String entity) { calls.add("tracking"); return tracking; }
         @Override public Support vehicle(String entity) { calls.add("vehicle"); return vehicle; }
         @Override public Support pendingPlotPosition(String entity) { calls.add("pendingPlot"); return pending; }

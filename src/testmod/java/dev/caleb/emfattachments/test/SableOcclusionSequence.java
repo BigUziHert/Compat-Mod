@@ -136,6 +136,7 @@ public final class SableOcclusionSequence {
     /** Entity.tick is absent from Entity Culling's replacement basicTick. */
     public static void fullTick(Entity entity) {
         Session s = active;
+        if (s != null && s.cowAudit != null && entity == s.cowAudit.cow) s.cowAudit.fullTicks++;
         Witness w = s == null || s.finishing || !s.sampling ? null : s.find(entity);
         if (w != null) w.fullTicks++;
     }
@@ -217,6 +218,71 @@ public final class SableOcclusionSequence {
         void resetCounts() { tickAttempts = exemptTicks = fullTicks = renderAttempts = rendererReturns = hiddenSkinDecisions = visibleSkinDecisions = 0; settledRenderAttempts = settledRendererReturns = 0; aiSteps = packetUpdates = packetRemaining = 0; tickObservation = null; firstTick = null; firstRendererTick = lastRendererTick = -1; }
     }
 
+    /** Exercise the woven tick without adding another actor to the player render controls. */
+    private static final class CowAudit {
+        static final int MOVING_TICKS = 60;
+        static final int CLEAR_TICK = MOVING_TICKS + 1;
+        static final int RESUME_TICK = CLEAR_TICK + 1;
+        final Entity cow;
+        final Vec3 plot, start;
+        final List<Map<String, Object>> observations = new ArrayList<>();
+        int fullTicks;
+        boolean passed = true;
+
+        CowAudit(Session s) {
+            cow = EntityType.COW.create(s.level);
+            // Leave clearance above the deck so collisions cannot reattach the detached control.
+            plot = Vec3.atBottomCenterOf(s.clientDeck.getPlot().getCenterBlock()).add(0, 2, 3);
+            start = s.clientDeck.logicalPose().transformPosition(plot);
+            cow.setNoGravity(true);
+            cow.setPos(start.add(1, 0, 0));
+            ((EntityStickExtension) cow).sable$setPlotPosition(plot);
+            s.report.put("cowTickObservations", observations);
+        }
+
+        void tick(Session s) {
+            int tick = observations.size() + 1;
+            var stick = (EntityStickExtension) cow;
+            var movement = (EntityMovementExtension) cow;
+            var cull = (Cullable) cow;
+            if (tick == CLEAR_TICK) stick.sable$setPlotPosition(null); // Let Sable clear tracking itself.
+            cull.setOutOfCamera(tick <= MOVING_TICKS / 2);
+            cull.setCulled(tick > MOVING_TICKS / 2);
+            var expected = s.clientDeck.logicalPose().transformPosition(plot);
+            boolean trackedBefore = movement.sable$getTrackingSubLevel() != null;
+            boolean hidden = cull.isCulled() || cull.isOutOfCamera();
+            var row = new LinkedHashMap<String, Object>();
+            row.put("tick", tick);
+            row.put("culled", cull.isCulled());
+            row.put("outOfCamera", cull.isOutOfCamera());
+            row.put("trackingBefore", trackedBefore);
+            int before = cow.tickCount;
+            fullTicks = 0;
+            s.level.tickNonPassenger(cow);
+            boolean attached = tick <= MOVING_TICKS;
+            boolean tracking = movement.sable$getTrackingSubLevel() == s.clientDeck;
+            double error = cow.position().distanceTo(expected);
+            double travel = start.distanceTo(expected);
+            row.put("fullEntityTicks", fullTicks);
+            row.put("nativeTickDelta", cow.tickCount - before);
+            row.put("trackingAfter", tracking);
+            row.put("plotAfter", stick.sable$getPlotPosition() != null);
+            if (attached) {
+                row.put("projectionError", error);
+                row.put("deckTravel", travel);
+            }
+            boolean valid = hidden && trackedBefore == (tick > 1 && tick <= CLEAR_TICK)
+                    && cow.tickCount == before + 1 && fullTicks == (tick <= CLEAR_TICK ? 1 : 0)
+                    && (attached ? tracking && plot.equals(stick.sable$getPlotPosition()) && error <= 1e-5
+                                 : movement.sable$getTrackingSubLevel() == null && stick.sable$getPlotPosition() == null)
+                    && (tick != MOVING_TICKS || travel > .01);
+            row.put("passed", valid);
+            passed &= valid;
+            observations.add(row);
+            s.report.put("cowTickChecksPassed", passed);
+        }
+    }
+
     private static final class Session {
         final Minecraft mc;
         final net.minecraft.client.server.IntegratedServer server;
@@ -246,6 +312,7 @@ public final class SableOcclusionSequence {
         volatile boolean finishing, sampling;
         volatile int stage = -1, driveTicks;
         SubLevel clientDeck;
+        CowAudit cowAudit;
         Snapshot snapshot;
         CompletableFuture<?> preparation, removal, restoration;
         int ticks, stageTicks, pendingShots, restoreTicks;
@@ -418,6 +485,10 @@ public final class SableOcclusionSequence {
             if (local.position().distanceTo(cameraPosition) > .5 || Math.abs(local.getYRot() - expectedYaw) > .1 || Math.abs(local.getXRot() - 15) > .1)
                 throw new IllegalStateException("Fixed test camera moved");
             stageTicks++;
+            if (!natural && reducedTickAudit && stage == 0 && stageTicks <= CowAudit.RESUME_TICK) {
+                if (cowAudit == null) cowAudit = new CowAudit(this);
+                cowAudit.tick(this);
+            }
             for (Witness w : witnesses) {
                 if (level.getEntity(w.getId()) != w) throw new IllegalStateException("Owned witness missing");
                 if (stageTicks % 4 == 0) samples.add(state(w));
@@ -432,6 +503,9 @@ public final class SableOcclusionSequence {
             int duration = natural ? (stage == 0 ? 140 : stage == 1 || stage == 3 || stage == 6 ? 140 : 100) : stage == 0 ? 100 : 80;
             if (stageTicks >= duration) {
                 closeStage();
+                if (stage == removalStage && cowAudit != null && !cowAudit.passed
+                        && ModList.get().isLoaded("emfattachments") && !Boolean.getBoolean("emfattachments.disable"))
+                    throw new IllegalStateException("Hidden cow failed ship tick checks; see cowTickObservations");
                 if (stage == removalStage) finish("CAPTURED", natural
                         ? "Natural wall/camera/lifecycle culling evidence captured; apply functional assertions and inspect images."
                         : "Injected stale-cull controls captured; successful hidden render suppression is expected with preserved attached ticks.");

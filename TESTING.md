@@ -1,3 +1,120 @@
+# 1.2.31 development build
+
+The earlier tests issued fixed destinations before physics advanced. To reproduce the wheat report, the new test moved an actual client player with movement input and gave the player wheat in the main hand. A cow started eight blocks away and chose its own routes through Minecraft's `TemptGoal`. No probe code set the cow's destination, yaw or walking speed. The tests used isolated integrated servers with the same 25 × 25 deck, shaders and pack setup as 1.2.30.
+
+The first course combined a parked approach, straight travel, turns, reversals, a fast turn, putting the wheat away and holding it again. The second course used a rectangular walking route while the ship travelled at 95.57 blocks per second and turned at about 46° per second in both directions. The controlled comparisons disabled random strolls. The server logged the first path node, deck-relative positions, active wheat checks and body and head direction. The client logged interpolated angles at render time.
+
+Version 1.2.30 could start a path 5.35 blocks away from the cow. The first correction aligned the cow and player with the deck but occasionally sent the cow back toward the center of its own starting block. One recorded replanning event put that center 0.494 blocks behind the cow, outside the ordinary 0.45-block waypoint tolerance. Version 1.2.31 skips an already occupied starting point on a multi-point food-following route.
+
+| Controlled wheat-following measurement | 1.2.30 | 1.2.31 |
+| --- | ---: | ---: |
+| Largest separation at high speed on the first course | 7.46 blocks | 2.74 blocks |
+| Largest error between cow and first route point on the first course | 5.35 blocks | 0.61 blocks |
+| Largest server body turn in 20 ticks on the first course | 717° | 240° |
+| Largest rendered body turn in 20 client ticks on the first course | 378° | 239° |
+| Largest separation on the high-speed rectangular route | 9.25 blocks | 3.84 blocks |
+| Largest server body turn in 20 ticks on the rectangular route | 300° | 117° |
+| Wheat goal updates over 825 ticks on the rectangular route | 197 | 412 |
+
+Turn measurements subtract ship yaw and unwrap successive angles. The observation windows start after approach and end before putting away the wheat. The goal normally updates every other tick. Both 1.2.31 trials kept the cow and player attached for all 1,100 ticks each. The cow stopped pursuing the player when the wheat was removed and resumed after it was held again. The tests used one player on an open deck and did not cover a dedicated server.
+
+With normal wandering enabled and the turn direction reversed, the cow stayed within 2.97 blocks for the 825-tick high-speed follow. The ship turned at about 49° per second. The cow remained on the deck, stopped following when the player put the wheat away and followed again when the player held it out.
+
+All 306 JUnit tests passed. The production jar is `emf-attachments-compat-1.21.1-1.2.31.jar`, SHA-256 `acbd7151fd4123789259a2d30d65ab4cc7464e87f9fd010da2ac371d84ccad59`.
+
+# 1.2.30 development build
+
+The December 23 rotation tests used a 25 × 25 Sable 2.0.7 plank deck on disposable NeoForge 21.1.268 integrated servers. The pack supplied Alex's Mobs 2.3.0, Naturalist 2.0.7, Entity Culling 1.12.3, Responsive Knockback 1.1 and Complementary Unbound r5.10.1 with Euphoria Patches 1.11.7. The test copies added the missing Titam Library 1.0.4 and disabled automatic Ragdoll Reactions. The ship reached 95.57 blocks per second at a target of 96. The camera looked away and back while the deck turned, then the ship reversed its turn before braking.
+
+The server recorded facing, body and head angles separately from deck position. The client recorded the interpolated angles, actual draw positions and non-shadow renderer returns. The subjects were a chested, riderless Alex's Mobs trader elephant, a Naturalist elephant, an Alex's Mobs grizzly, a cow and an ordinary armor stand.
+
+| Measurement during the first 207° turn | 1.2.29 | 1.2.30 |
+| --- | ---: | ---: |
+| Largest change in idle body direction relative to the deck on the server | 179.25° | Below 0.01° |
+| Median apparent difference after looking back, across the five subjects | 141.1° | 2.5° to 2.6° |
+
+The controlled runs removed competing goals, then used the mobs' own movement and look controls. All four mobs walked 2.82 to 3.30 blocks during the 207° trial and 2.62 to 3.50 blocks on a continuous crossing with a 314° turn in the opposite direction. They looked left and right independently. The armor stand stayed within 0.001 block of its original deck location. Normal client interpolation accounts for a small delay during turns. All five subjects rendered in all 478 and 494 high-speed frames facing the deck, respectively.
+
+With all goals enabled, the first trial ran out of heap in Alex's Mobs when a random stroll mixed world and ship coordinates. The corrected build completed a 632-tick trial with unrestricted goals. Each mob independently selected paths and all five subjects rendered in all 642 high-speed frames facing the deck.
+
+A separate trial requested two paths per mob on the reversing ship. With only the crash fix, three mobs never finished the outbound path before the return request. Matching the waypoint to the deck pose at the start of the mob's tick let all four complete their outbound paths in 20 to 47 ticks. Both legs used normal path following without teleporting the mobs.
+
+During one route trial the integrated server fell 9.46 seconds behind while several clients ran concurrently. The Naturalist elephant and cow each missed one draw and the armor stand missed two, affecting two of 700 frames. The entities stayed tracked and their invisibility flags stayed off. Repeating the same route in isolation gave identical server paths and all five subjects rendered in all 506 high-speed frames. The exact cause of the two missed frames remains unconfirmed.
+
+Across the five final runs, all five subjects stayed on deck for all 2,672 server ticks. The trader elephant rendered in all 2,820 high-speed frames facing the deck. The cow's measured hitbox stayed at least 4.97 blocks inside the edge. These checks did not exercise a dedicated server or a particular helm.
+
+All 297 JUnit tests passed. The production jar is `emf-attachments-compat-1.21.1-1.2.30.jar`, SHA-256 `14193d8cb20c2a165073014362d9ccf98997e185a6fbd0475f07b28cf253615f`.
+
+# 1.2.29 development build
+
+The 1.2.28 visibility checks missed a positioning error. The cow and armor stand were drawn beyond the right edge of the platform. The new check records the coordinates passed to the entity render dispatcher, adds the camera position and transforms the result back into deck coordinates using Sable's render pose for that frame. It compares the hitbox width against the deck boundaries and records the actual server positions independently.
+
+The same 25 × 25 deck, five subjects, spawn coordinates, shader pack and 96-block/second target were used. The deck runs from −12.5 to +12.5 blocks along each horizontal axis. The cow started at +7 and the armor stand at +9.5. At cruising speed, each tick moved the deck about 4.795 blocks.
+
+| Straight course, after looking back | Cow on server | Cow drawn | Armor stand drawn | Cow clearance from edge |
+| --- | ---: | ---: | ---: | ---: |
+| 1.2.28 | +9.527 | +14.321 | +14.294 | −2.271 |
+| Packet correction alone | +9.527 | +9.527 | +9.5 | +2.523 |
+| 1.2.29 | +7 | +7 | +9.5 | +5.05 |
+
+The packet-only experiment showed the second issue. As the server updated each mob in turn, one mob's new world position could intersect a neighbor's previous position. The cow moved 2.527 blocks toward the armor stand even with zero walking speed. The final build checks contacts in a common deck pose before allowing that push.
+
+The straight and reversing courses kept all five entities on board for 455 and 665 server ticks. They rendered in all 300 and 381 high-speed frames facing the deck, respectively. No measured hitbox crossed the edge during either course. The largest deviation from an assigned position was below 0.001 block, including during braking and rotation. These measurements used disposable integrated servers with automatic Ragdoll Reactions disabled. They do not cover a live dedicated server or keep a mob aboard if its server chunk stops ticking.
+
+A third run through terrain without preloading passed all 214 high-speed frames facing the deck. Across the three runs with Responsive Knockback, each subject appeared in all 895 high-speed frames facing the deck. A separate control without Responsive Knockback retained Sable's original packet code and passed 216 such frames. Two additional cows placed half a block apart pushed apart naturally on the moving and stopped deck in both controls.
+
+All 289 JUnit tests passed. The production jar is `emf-attachments-compat-1.21.1-1.2.29.jar`, SHA-256 `3eacf1d94013e0d6d3298b193ff9add0ba4c01e1727aaf126dcd78d0d7bb82ff`.
+
+# 1.2.28 development build
+
+The December 20 high-speed test used an offline integrated server and a 25 × 25 plank deck driven through Sable's physics pipeline. It used the Enhanced Vanilla client mods, Sable 2.0.7, Entity Culling 1.12.3, the pack's Complementary Unbound shaders and the same disposable Titam Library dependency as 1.2.27. The camera faced across the deck, turned 180 degrees while moving and looked back before braking. The test then stopped, translated slowly and rotated the deck. It did not exercise a dedicated server or a particular Aeronautics helm.
+
+The server spawned a riderless Alex's Mobs 2.3.0 elephant with `Trader:1b`, `Chested:1b` and `Carpet:-1`, a Naturalist 2.0.7 elephant, an Alex's Mobs grizzly, a cow and an armor stand. The fixture set movement speed to zero and removed random stroll goals for the controlled comparisons. It retained gravity and normal ship collisions. Server observations measured attachment separately from client positions and non-shadow renderer returns. Frame counts use the camera direction set before each frame.
+
+On the preloaded straight course, both builds kept all five subjects aboard for all 455 server ticks. After the camera turned away, 1.2.27 left the trader elephant's client position up to 339 blocks behind its projected deck position during the return view. All five entities were missing from every frame after looking back, even after braking. The 1.2.28 screenshots show the blue trader canopy and empty seat.
+
+| Build and route at about 95.6 blocks/second | Frames drawn per subject before turning away | Facing away | After looking back |
+| --- | --- | --- | --- |
+| 1.2.27 straight, preloaded | 122/122 | 0/76 | 0/96 |
+| 1.2.28 straight, preloaded | 63/63 | 0/57 | 104/104 |
+| 1.2.28 straight, no preload | 103/103 | 0/76 | 112/112 |
+| 1.2.28 repeated direction changes in loaded terrain | 291/291 | 0/207 | 225/225 |
+
+On the three completed 1.2.28 courses, each subject rendered in all 898 high-speed frames facing the deck. The riderless elephant remained attached for all 1,575 server ticks. The repeated course moved back and forth across 124 blocks. On 1.2.27 the trader elephant reappeared there, but the grizzly appeared in only 191 of 225 return-view frames and the armor stand in 125.
+
+The earlier, longer streaming runs with the installed 1.2.26 and with the compatibility mod removed exposed a separate failure. The server left the elephant behind as the deck moved into new terrain. In both runs it lost contact with the deck and fell to the ground. A client position correction cannot recover an entity the server has left behind.
+
+The initial preloading attempts exhausted the 6 GB test heap. The completed comparison used 10–12 GB and a shorter straight course. Disabling all AI prevented boarding, so those trials were discarded. Automatic Ragdoll Reactions threw the camera off the deck during an initial reversal test. The repeat, straight baseline and no-preload comparison disabled that reaction in their test copies. The camera stayed attached in every tabulated run.
+
+The production jar is `emf-attachments-compat-1.21.1-1.2.28.jar`, SHA-256 `52a4fd75fb636091f397a5a004ba45f4fab1fa32212a435fccba9572ff5a2333`. All 282 JUnit tests and all 34 transformed-class checks passed. The natural and injected player controls passed across 6,990 observations in separate clients. The injected audit now also records 62 cow ticks covering a pending position, a moving deck while hidden, the tick clearing the old attachment and resumed ordinary tick culling. All 62 passed.
+
+# 1.2.27 development build
+
+The December 20 Enhanced Vanilla client log showed 1.2.26 skipping the invisible equipment hook on EMF 3.3.17. The Sable version check also kept 2.0.7 on full ticks. Version 1.2.27 enables the existing code for these versions. The disposable clients included [Titam Library 1.0.4](https://www.curseforge.com/minecraft/mc-mods/titam-library/files/10400882) because NeoForge rejected the supplied Aeronautics Curios 2.4 jar without its required `titamlib` dependency.
+
+The production jar is `emf-attachments-compat-1.21.1-1.2.27.jar`, SHA-256 `e05ce99b2b26c3effc2d9d8b25faff07dcb66f5b04d268dfd792c5c899b5b75f`. Java 21 built the mod, test harness and performance harness against NeoForge 21.1.268. The Minecraft 1.21.1 clients ran on Java 25 with the same NeoForge version.
+
+| Check | Result |
+| --- | --- |
+| JUnit | 280 passed, zero skipped |
+| NeoForge mixin application | All 53 eligible target pairs applied without FirstPerson and all 75 with FirstPerson 2.7.3. The optional FirstPerson run covered mixin application only. The 1.2.26 control enabled 50 pairs without FirstPerson. |
+| EMF 3.3.17, ETF 7.2.11 and Fresh Player | With Complementary Unbound r5.10.1 and Euphoria Patches 1.11.7, all 167 scarf frames and 168 vanilla invisibility frames updated the player pose and emitted zero body vertices. Backpack and Power Glove torso yaw matched the armor throughout. Body rendering returned after both effects. |
+| Sable 2.0.7 and Entity Culling 1.12.3 | All 34 transformed-class checks passed. The natural occlusion and injected control suites passed 69 and 54 checks across 5,295 and 1,695 tick observations respectively. They recorded 630 hidden reduced ticks and verified interpolation, reentry, detachment and cleanup after platform removal. |
+
+In the first local third-person run the scarf worked for 129 hidden frames, then a fall triggered a ragdoll during the vanilla invisibility stage. The complete measurements above come from a repeat with automatic Ragdoll Reactions disabled in that test copy only.
+
+The moving-deck tests used remote-player clones on real Sable platforms. The Aeronautics Curios 2.4 goggles, Friends & Foes 5.0.9 totem and Simple Voice Chat 2.6.28 render targets matched the prior class files byte for byte. The update checks did not exercise a live dedicated server, every accessory, or voice transmission.
+
+# 1.2.26 development build
+
+The update audit used the Enhanced Vanilla client jars for NeoForge 21.1.268, including EMF 3.3.16, ETF 7.2.9, Entity Culling 1.12.3, Not Enough Animations 1.12.8, Friends & Foes 5.0.7 and The Bumblezone 7.20.2. The 1.2.25 client log recorded that the EMF invisible-equipment hook skipped 3.3.16. Its version check also kept Entity Culling 1.12.3 on the Sable full-tick fallback.
+
+All 279 JUnit tests passed against the updated dependency jars. The EMF pose-only contract and Entity Culling's tick callback and interpolation injection passed the existing bytecode tests. NeoForge applied all 53 eligible mixin-target pairs with the pack's FirstPerson-absent setup and all 75 with FirstPerson 2.7.3 added. Both variants linked Sable's native reduced-tick callbacks. The full-pack launches reached mixin application before CodxLib's updater hit the local sandbox's loopback restriction.
+
+Two disposable clients omitted CodxLib, Alex's Mobs and its two add-ons. Both completed resource loading and reproduced the native Sable link, including with Fresh Player resources loaded for the invisibility fixture. The integrated server hit the same loopback restriction before player join, leaving the in-world scarf and moving-deck sequences unverified on these versions.
+
+The production jar is `emf-attachments-compat-1.21.1-1.2.26.jar`, SHA-256 `afb739383733d5fcfd722e5cb334461cb62419f2df82a05b29395794d34622d1`. Java 21 compiled the sources with the cached NeoForge 21.1.267 development artifacts. Gradle packaged those class files, and the runtime checks used NeoForge 21.1.268.
+
 # 1.2.25 development build
 
 ## WATUT on ship beds

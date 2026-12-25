@@ -81,6 +81,16 @@
     "defaultRequire": 1
   },
   "mixins": [
+    "SableDeckEntityPacketMixin",
+    "SableDeckMobPushMixin",
+    "SableDeckHeadingMixin",
+    "SableDeckWaypointMixin",
+    "SablePlayerCarryMixin",
+    "SableTemptGoalMixin",
+    "SableTemptRangeMixin",
+    "SableTemptStartMixin",
+    "SableTemptLookMixin",
+    "SableAlexNavigationMixin",
     "TidalHookStateAccessor",
     "TidalGrappleImpactMixin"
   ]

@@ -71,6 +71,19 @@ class SableReducedTickLinkerTest {
         assertNotLinked(missing);
     }
 
+    @Test void sable207OnlyEnablesReducedTicksWithVerifiedCullingRelease() {
+        for (String mixin : List.of("dev.caleb.emfattachments.mixin.SablePlayerReducedTickMixin",
+                "dev.caleb.emfattachments.mixin.SableReducedTickAccessMixin")) {
+            assertTrue(plugin("2.0.7", "1.12.3").shouldApplyMixin("unused", mixin));
+            for (String version : List.of("1.12.0", "1.12.1", "1.12.2", "1.12.3-rc1", "1.12.4")) {
+                assertFalse(plugin("2.0.7", version).shouldApplyMixin("unused", mixin), version);
+            }
+            for (String version : List.of("2.0.7-beta", "2.0.7.1", "2.0.8")) {
+                assertFalse(plugin(version, "1.12.3").shouldApplyMixin("unused", mixin), version);
+            }
+        }
+    }
+
     @Test void unverifiedVersionsAndMissingModsKeepOnlyExistingFullTickBridge() {
         String reduced = "dev.caleb.emfattachments.mixin.SablePlayerReducedTickMixin";
         String access = "dev.caleb.emfattachments.mixin.SableReducedTickAccessMixin";
@@ -78,13 +91,12 @@ class SableReducedTickLinkerTest {
             assertTrue(plugin("2.0.6", "1.12.0").shouldApplyMixin("unused", mixin));
             assertTrue(plugin("2.0.6", "1.12.1").shouldApplyMixin("unused", mixin));
             assertTrue(plugin("2.0.6", "1.12.2").shouldApplyMixin("unused", mixin));
+            assertTrue(plugin("2.0.6", "1.12.3").shouldApplyMixin("unused", mixin));
             assertFalse(plugin("2.0.5", "1.12.0").shouldApplyMixin("unused", mixin));
-            assertFalse(plugin("2.0.7", "1.12.0").shouldApplyMixin("unused", mixin));
-            assertFalse(plugin("2.0.7-beta", "1.12.0").shouldApplyMixin("unused", mixin));
             assertFalse(plugin("2.0.6.1", "1.12.0").shouldApplyMixin("unused", mixin));
             assertFalse(plugin("2.0.6", "1.11.3").shouldApplyMixin("unused", mixin));
-            assertFalse(plugin("2.0.6", "1.12.3").shouldApplyMixin("unused", mixin));
             assertFalse(plugin("2.0.6", "1.12.3-rc1").shouldApplyMixin("unused", mixin));
+            assertFalse(plugin("2.0.6", "1.12.4").shouldApplyMixin("unused", mixin));
             assertFalse(plugin("2.0.6", "1.13.0").shouldApplyMixin("unused", mixin));
             assertFalse(new OptionalMixinPlugin(mod -> !mod.equals("sable"), (mod, min) -> false)
                     .shouldApplyMixin("unused", mixin));
